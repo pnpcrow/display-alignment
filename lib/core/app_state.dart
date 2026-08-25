@@ -1,0 +1,361 @@
+/// 앱 전체 상태 오케스트레이터 — UI/트레이/워치독을 잇는 단일 소스.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'backend_windows.dart';
+import 'display_backend.dart';
+import 'models.dart';
+import 'template_match.dart';
+import 'template_store.dart';
+import 'watchdog.dart';
+
+enum CanvasEditKind { none, moved, rotated, primaryChanged }
+
+class AppState extends ChangeNotifier {
+  AppState._(this.backend, this.store);
+
+  final DisplayBackend backend;
+  final TemplateStore store;
+
+  static AppState? _instance;
+
+  late final Watchdog watchdog;
+  late AppSettings settings;
+  List<LayoutTemplate> templates = [];
+  List<MonitorInfo> monitors = [];
+
+  /// 캔버스 편집 상태 — 실제 상태에서 파생된 편집 배치.
+  List<MonitorTarget> _canvasTargets = [];
+  List<MonitorTarget> get canvasTargets => _canvasTargets;
+  String? selectedKey;
+
+  /// 적용 직전 상태로 되돌리기용 스냅샷.
+  List<MonitorInfo>? _undoSnapshot;
+
+  bool busy = false;
+  String? lastMessage;
+  WatchdogEvent? lastWatchdogEvent;
+
+  static Future<AppState> create() async {
+    if (_instance != null) return _instance!;
+    final backend = WindowsDisplayBackend();
+    final dir = await _appSupportDir();
+    final state = AppState._(backend, TemplateStore(dir));
+    await state._init();
+    _instance = state;
+    return state;
+  }
+
+  static Future<String> _appSupportDir() async {
+    final dir = await getApplicationSupportDirectory();
+    return dir.path;
+  }
+
+  /// 위젯 테스트용 — path_provider/워치독 타이머 없이 초기화한다.
+  @visibleForTesting
+  static Future<AppState> forTesting(DisplayBackend backend, String dir) async {
+    final state = AppState._(backend, TemplateStore(dir));
+    await state._init(startWatchdog: false);
+    return state;
+  }
+
+  Future<void> _init({bool startWatchdog = true}) async {
+    settings = store.loadSettings();
+    templates = store.listTemplates();
+    watchdog = Watchdog(
+      backend: backend,
+      config: const WatchdogConfig(),
+    );
+    watchdog.activeTemplateProvider = () => activeTemplate;
+    watchdog.autoRestoreEnabled = () => settings.autoRestore;
+    watchdog.startupRestoreEnabled = () => settings.startupRestore;
+    watchdog.events.listen((e) {
+      lastWatchdogEvent = e;
+      if (e.restored) {
+        lastMessage = '템플릿이 자동 복원되었습니다';
+        refresh(silent: true);
+      } else {
+        lastMessage = '자동 복원 실패: ${e.error ?? "알 수 없는 오류"}';
+      }
+      notifyListeners();
+    });
+    await refresh(silent: true);
+    if (startWatchdog) watchdog.start();
+  }
+
+  LayoutTemplate? get activeTemplate {
+    final id = settings.activeTemplateId;
+    if (id == null) return null;
+    return templates.where((t) => t.id == id).firstOrNull;
+  }
+
+  // ---- 열거/캔버스 ----
+
+  Future<void> refresh({bool silent = false}) async {
+    monitors = await backend.enumerate();
+    _canvasTargets = [for (final m in monitors) MonitorTarget.fromInfo(m)];
+    if (!silent) {
+      lastMessage = null;
+      notifyListeners();
+    }
+  }
+
+  bool get isDirty {
+    if (monitors.length != _canvasTargets.length) return true;
+    for (final t in _canvasTargets) {
+      final m = monitors
+          .where((m) => m.identity.identityKey == t.identityKey)
+          .firstOrNull;
+      if (m == null) return true;
+      if (m.x != t.x || m.y != t.y || m.orientation != t.orientation ||
+          m.width != t.width || m.height != t.height ||
+          m.isPrimary != t.isPrimary) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  MonitorTarget? targetOf(String identityKey) =>
+      _canvasTargets.where((t) => t.identityKey == identityKey).firstOrNull;
+
+  void select(String? key) {
+    selectedKey = key;
+    notifyListeners();
+  }
+
+  /// 캔버스 드래그/키보드 이동 반영.
+  void moveTarget(String key, int x, int y) {
+    final idx = _canvasTargets.indexWhere((t) => t.identityKey == key);
+    if (idx < 0) return;
+    _canvasTargets[idx] = _canvasTargets[idx].copyWith(x: x, y: y);
+    notifyListeners();
+  }
+
+  /// 회전 90° 토글 — 제시 크기 스왑.
+  void rotateTarget(String key) {
+    final idx = _canvasTargets.indexWhere((t) => t.identityKey == key);
+    if (idx < 0) return;
+    final t = _canvasTargets[idx];
+    final next = Orientation
+        .values[(t.orientation.index + 1) % Orientation.values.length];
+    _canvasTargets[idx] = t.copyWith(
+      orientation: next,
+      width: next.isSideways ? t.height : t.width,
+      height: next.isSideways ? t.width : t.height,
+    );
+    notifyListeners();
+  }
+
+  /// 주 모니터 변경 — 전체 배치를 새 주 모니터 기준 재기준한다.
+  void setPrimary(String key) {
+    final target = targetOf(key);
+    if (target == null || target.isPrimary) return;
+    final dx = target.x;
+    final dy = target.y;
+    _canvasTargets = [
+      for (final t in _canvasTargets)
+        t.copyWith(
+          x: t.x - dx,
+          y: t.y - dy,
+          isPrimary: t.identityKey == key,
+        ),
+    ];
+    notifyListeners();
+  }
+
+  void revertCanvas() {
+    _canvasTargets = [for (final m in monitors) MonitorTarget.fromInfo(m)];
+    notifyListeners();
+  }
+
+  // ---- 적용 ----
+
+  Future<bool> applyCanvas() async {
+    if (busy) return false;
+    busy = true;
+    notifyListeners();
+    try {
+      _undoSnapshot = monitors;
+      final result = await backend.apply(_canvasTargets);
+      if (result.success) {
+        monitors = result.appliedLayout ?? monitors;
+        await refresh(silent: true);
+        watchdog.notifyAppliedExternally();
+        watchdog.resetFailures();
+        lastMessage = '배치가 적용되었습니다';
+      } else {
+        lastMessage = '적용 실패: ${result.error}';
+      }
+      return result.success;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> undoApply() async {
+    if (_undoSnapshot == null) return false;
+    if (busy) return false;
+    busy = true;
+    notifyListeners();
+    try {
+      final targets = [
+        for (final m in _undoSnapshot!) MonitorTarget.fromInfo(m)
+      ];
+      final result = await backend.apply(targets);
+      if (result.success) {
+        await refresh(silent: true);
+        watchdog.notifyAppliedExternally();
+        _undoSnapshot = null;
+        lastMessage = '이전 상태로 되돌렸습니다';
+      } else {
+        lastMessage = '되돌리기 실패: ${result.error}';
+      }
+      return result.success;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  bool get canUndo => _undoSnapshot != null;
+
+  // ---- 템플릿 ----
+
+  MatchResult matchFor(LayoutTemplate t) => matchTemplate(t, monitors);
+
+  Future<bool> saveTemplate(String name) async {
+    final primary = _canvasTargets.where((t) => t.isPrimary).firstOrNull ??
+        _canvasTargets.first;
+    final template = LayoutTemplate(
+      id: TemplateStore.newId(),
+      name: name,
+      createdAt: DateTime.now(),
+      monitors: [
+        for (final t in _canvasTargets)
+          MonitorTemplateEntry(
+            identityKey: t.identityKey,
+            fallbackKey: _fallbackKeyOf(t.identityKey),
+            displayName: _displayNameOf(t.identityKey),
+            offsetX: t.x - primary.x,
+            offsetY: t.y - primary.y,
+            width: t.width,
+            height: t.height,
+            orientation: t.orientation,
+            frequency: t.frequency,
+            isPrimary: t.identityKey == primary.identityKey,
+          ),
+      ],
+    );
+    await store.saveTemplate(template);
+    templates = store.listTemplates();
+    lastMessage = '템플릿 "${template.name}" 저장됨';
+    notifyListeners();
+    return true;
+  }
+
+  String? _fallbackKeyOf(String identityKey) => monitors
+      .where((m) => m.identity.identityKey == identityKey)
+      .firstOrNull
+      ?.identity
+      .fallbackKey;
+
+  String _displayNameOf(String identityKey) => monitors
+          .where((m) => m.identity.identityKey == identityKey)
+          .firstOrNull
+          ?.displayName ??
+      '';
+
+  Future<bool> applyTemplate(LayoutTemplate t) async {
+    if (busy) return false;
+    busy = true;
+    notifyListeners();
+    try {
+      final current = await backend.enumerate();
+      final match = matchTemplate(t, current);
+      if (!match.canApply) {
+        lastMessage = match.kind == MatchKind.ambiguous
+            ? '동일한 모니터가 여러 대 감지되어 자동 매칭이 불확실합니다'
+            : '장치 구성이 달라 적용할 수 없습니다';
+        return false;
+      }
+      _undoSnapshot = current;
+      final result = await backend.apply(match.buildTargets(t));
+      if (result.success) {
+        monitors = result.appliedLayout ?? current;
+        await refresh(silent: true);
+        watchdog.notifyAppliedExternally();
+        watchdog.resetFailures();
+        lastMessage = '템플릿 "${t.name}" 적용됨';
+      } else {
+        lastMessage = '적용 실패: ${result.error}';
+      }
+      return result.success;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> activateTemplate(String? id) async {
+    settings = settings.copyWith(activeTemplateId: id, clearActiveTemplate: id == null);
+    await store.saveSettings(settings);
+    watchdog.resetFailures();
+    notifyListeners();
+  }
+
+  Future<void> deleteTemplate(String id) async {
+    await store.deleteTemplate(id);
+    if (settings.activeTemplateId == id) {
+      await activateTemplate(null);
+    }
+    templates = store.listTemplates();
+    notifyListeners();
+  }
+
+  // ---- 설정 ----
+
+  Future<void> updateSettings(AppSettings next) async {
+    settings = next;
+    await store.saveSettings(next);
+    notifyListeners();
+  }
+
+  bool get anyUnreliableIdentity =>
+      monitors.any((m) => !m.identity.reliable);
+
+  @override
+  void dispose() {
+    watchdog.dispose();
+    backend.dispose();
+    super.dispose();
+  }
+}
+
+extension _MonitorTargetCopy on MonitorTarget {
+  MonitorTarget copyWith({
+    int? x,
+    int? y,
+    int? width,
+    int? height,
+    Orientation? orientation,
+    int? frequency,
+    bool? isPrimary,
+  }) =>
+      MonitorTarget(
+        identityKey: identityKey,
+        deviceName: deviceName,
+        x: x ?? this.x,
+        y: y ?? this.y,
+        width: width ?? this.width,
+        height: height ?? this.height,
+        orientation: orientation ?? this.orientation,
+        frequency: frequency ?? this.frequency,
+        isPrimary: isPrimary ?? this.isPrimary,
+      );
+}
