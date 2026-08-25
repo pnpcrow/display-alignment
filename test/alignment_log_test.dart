@@ -150,6 +150,18 @@ void main() {
       expect(e.changes, isEmpty);
       state.dispose();
     });
+
+    test('변경이 없는 적용(no-op)은 기록하지 않는다', () async {
+      final backend = _StatefulBackend([_mon('a'), _mon('b', x: 1920)]);
+      final state = await AppState.forTesting(backend, tmp.path);
+      // 같은 좌표로 "이동" — 실제 변화가 없다.
+      state.moveTarget('b', 1920, 0);
+      final ok = await state.applyCanvas();
+      expect(ok, isTrue);
+      expect(state.logEntries, isEmpty,
+          reason: '이미 정렬된 상태의 no-op 적용은 기록에 남지 않아야 한다');
+      state.dispose();
+    });
   });
 }
 

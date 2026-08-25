@@ -47,7 +47,7 @@ const _strings = <String, Map<String, String>>{
     'tpl.empty': '저장된 템플릿이 없습니다. 대시보드에서 배치를 구성하고 저장하세요.',
     'hist.title': '정렬 기록',
     'hist.subtitle':
-        '수동 적용 · 템플릿 적용 · 자동 복원 · 되돌리기가 언제 작동했는지 기록합니다 (개인정보 미포함)',
+        '수동 적용 · 템플릿 적용 · 자동 복원 · 되돌리기가 언제 작동했는지 기록합니다',
     'hist.empty': '아직 기록이 없습니다. 정렬을 적용하거나 자동 복원이 작동하면 여기에 쌓입니다.',
     'hist.clear': '기록 삭제',
     'hist.clearConfirm': '모든 정렬 기록을 삭제할까요?',
@@ -137,7 +137,7 @@ const _strings = <String, Map<String, String>>{
     'tpl.empty': 'No templates yet. Arrange monitors and save the layout.',
     'hist.title': 'Alignment history',
     'hist.subtitle':
-        'Logs when manual applies, template applies, auto-restores and undos ran (no personal data)',
+        'Logs when manual applies, template applies, auto-restores and undos ran',
     'hist.empty':
         'No entries yet. Applies and auto-restores will show up here.',
     'hist.clear': 'Clear log',

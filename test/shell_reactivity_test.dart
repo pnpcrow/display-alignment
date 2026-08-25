@@ -13,9 +13,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// 앱 셸 반응성 회귀 테스트 — AppState 알림이 화면 재빌드로 이어지는지.
 /// (동일 위젯 인스턴스 재사용으로 재빌드가 건너뛰어지던 버그 방지)
 class _FakeBackend implements DisplayBackend {
-  _FakeBackend(this.current);
+  _FakeBackend(this.current, {this.failWith});
 
   List<m.MonitorInfo> current;
+  final String? failWith;
   int applyCalls = 0;
   final List<List<m.MonitorTarget>> applyTargets = [];
 
@@ -36,6 +37,9 @@ class _FakeBackend implements DisplayBackend {
   Future<m.ApplyResult> apply(List<m.MonitorTarget> targets) async {
     applyCalls++;
     applyTargets.add(targets);
+    if (failWith != null) {
+      return m.ApplyResult(success: false, error: failWith);
+    }
     // 실제 OS처럼 적용 결과를 열거에 반영한다.
     current = [
       for (final t in targets)
@@ -199,5 +203,62 @@ void main() {
     // 스낵바 타이머 정리.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('자동 복원 실패는 기록에 남기지 않는다', (tester) async {
+    // 적용이 계속 실패하는 백엔드 — 바탕 화면은 이미 원하는 배치라
+    // 실제 정렬이 일어나지 않는 상황과 같다.
+    final backend = _FakeBackend([_mon('a'), _mon('b', x: 2200)],
+        failWith: '적용 후 상태가 목표와 일치하지 않습니다');
+    final state = await AppState.forTesting(backend, tmp.path,
+        watchdogConfig: const WatchdogConfig(
+          debounce: Duration(milliseconds: 10),
+          selfApplyGuard: Duration(milliseconds: 10),
+          cooldown: Duration(milliseconds: 10),
+          pollInterval: Duration(minutes: 30),
+        ));
+    state.templates = [
+      m.LayoutTemplate(
+        id: 'tt',
+        name: 'T',
+        createdAt: DateTime(2026),
+        monitors: const [
+          m.MonitorTemplateEntry(
+            identityKey: 'a',
+            displayName: 'a',
+            offsetX: 0,
+            offsetY: 0,
+            width: 1920,
+            height: 1080,
+            orientation: m.Orientation.landscape,
+            frequency: 60,
+            isPrimary: true,
+          ),
+          m.MonitorTemplateEntry(
+            identityKey: 'b',
+            displayName: 'b',
+            offsetX: 1920,
+            offsetY: 0,
+            width: 1920,
+            height: 1080,
+            orientation: m.Orientation.landscape,
+            frequency: 60,
+            isPrimary: false,
+          ),
+        ],
+      ),
+    ];
+    state.settings = state.settings.copyWith(
+        activeTemplateId: 'tt', startupRestore: false, notifyOnRestore: false);
+
+    state.watchdog.onDisplayEvent();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(backend.applyCalls, greaterThan(0), reason: '복원 시도는 실제로 일어남');
+    expect(state.lastMessage, contains('자동 복원 실패'),
+        reason: '실패는 알림으로는 전달');
+    expect(state.logEntries, isEmpty,
+        reason: '정렬이 실제로 작동하지 않은 자동 실패는 기록하지 않는다');
+    state.dispose();
   });
 }

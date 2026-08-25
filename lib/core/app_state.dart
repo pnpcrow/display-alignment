@@ -99,6 +99,7 @@ class AppState extends ChangeNotifier {
         _record(
           kind: AlignmentLogKind.autoRestore,
           success: true,
+          isUserInitiated: false,
           templateName: activeTemplate?.name,
           trigger: e.trigger,
           before: before,
@@ -108,6 +109,7 @@ class AppState extends ChangeNotifier {
         _record(
           kind: AlignmentLogKind.autoRestore,
           success: false,
+          isUserInitiated: false,
           templateName: activeTemplate?.name,
           trigger: e.trigger,
           error: e.error,
@@ -188,12 +190,20 @@ class AppState extends ChangeNotifier {
   void _record({
     required AlignmentLogKind kind,
     required bool success,
+    required bool isUserInitiated,
     String? templateName,
     WatchdogTrigger? trigger,
     String? error,
     List<MonitorInfo>? before,
     List<MonitorInfo>? after,
   }) {
+    // 실제로 배치가 변한 적용만 남긴다 — 이미 정렬된 상태에서의 no-op
+    // 적용은 기록하지 않는다. 실패는 사용자가 직접 요청한 적용만 진단
+    // 용도로 남긴다(자동 복원 실패는 알림·상태로 충분).
+    final changes = before != null
+        ? describeMonitorChanges(before, after ?? monitors)
+        : const <String>[];
+    if (changes.isEmpty && !(isUserInitiated && !success)) return;
     try {
       log.append(AlignmentLogEntry(
         at: DateTime.now(),
@@ -208,10 +218,7 @@ class AppState extends ChangeNotifier {
           null => 'user',
         },
         error: error,
-        // before를 알 때만 변경 요약을 남긴다(실패 경로는 원인만 기록).
-        changes: before != null
-            ? describeMonitorChanges(before, after ?? monitors)
-            : const [],
+        changes: changes,
       ));
     } catch (_) {
       // 로그 실패가 정렬 동작 자체를 방해하지 않는다.
@@ -290,15 +297,17 @@ class AppState extends ChangeNotifier {
         _record(
           kind: AlignmentLogKind.manualApply,
           success: true,
+          isUserInitiated: true,
           before: before,
           after: result.appliedLayout,
         );
       } else {
         lastMessage = '적용 실패: ${result.error}';
         _record(
-            kind: AlignmentLogKind.manualApply,
-            success: false,
-            error: result.error);
+          kind: AlignmentLogKind.manualApply,
+          success: false,
+          isUserInitiated: true,
+          error: result.error);
       }
       return result.success;
     } finally {
@@ -326,13 +335,17 @@ class AppState extends ChangeNotifier {
         _record(
           kind: AlignmentLogKind.undo,
           success: true,
+          isUserInitiated: true,
           before: before,
           after: result.appliedLayout,
         );
       } else {
         lastMessage = '되돌리기 실패: ${result.error}';
         _record(
-            kind: AlignmentLogKind.undo, success: false, error: result.error);
+          kind: AlignmentLogKind.undo,
+          success: false,
+          isUserInitiated: true,
+          error: result.error);
       }
       return result.success;
     } finally {
@@ -413,6 +426,7 @@ class AppState extends ChangeNotifier {
         _record(
           kind: AlignmentLogKind.templateApply,
           success: true,
+          isUserInitiated: true,
           templateName: t.name,
           before: current,
           after: result.appliedLayout,
@@ -422,6 +436,7 @@ class AppState extends ChangeNotifier {
         _record(
           kind: AlignmentLogKind.templateApply,
           success: false,
+          isUserInitiated: true,
           templateName: t.name,
           error: result.error,
         );
