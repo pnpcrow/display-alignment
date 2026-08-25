@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' hide Orientation;
 import 'package:path_provider/path_provider.dart';
 
 import 'backend_windows.dart';
+import 'alignment_log.dart';
 import 'display_backend.dart';
 import 'models.dart';
 import 'template_match.dart';
@@ -18,10 +19,11 @@ import 'watchdog.dart';
 enum CanvasEditKind { none, moved, rotated, primaryChanged }
 
 class AppState extends ChangeNotifier {
-  AppState._(this.backend, this.store);
+  AppState._(this.backend, this.store, this.log);
 
   final DisplayBackend backend;
   final TemplateStore store;
+  final AlignmentLog log;
 
   static AppState? _instance;
 
@@ -50,7 +52,7 @@ class AppState extends ChangeNotifier {
     if (_instance != null) return _instance!;
     final backend = WindowsDisplayBackend();
     final dir = await _appSupportDir();
-    final state = AppState._(backend, TemplateStore(dir));
+    final state = AppState._(backend, TemplateStore(dir), AlignmentLog(dir));
     await state._init();
     _instance = state;
     return state;
@@ -68,7 +70,8 @@ class AppState extends ChangeNotifier {
     String dir, {
     WatchdogConfig watchdogConfig = const WatchdogConfig(),
   }) async {
-    final state = AppState._(backend, TemplateStore(dir));
+    final state = AppState._(
+        backend, TemplateStore(dir), AlignmentLog(dir));
     await state._init(startWatchdog: false, watchdogConfig: watchdogConfig);
     return state;
   }
@@ -91,9 +94,24 @@ class AppState extends ChangeNotifier {
         lastMessage = '템플릿이 자동 복원되었습니다';
         // 열거가 끝난 뒤에 알려야 대시보드가 복원된 배치로 갱신된다
         // (알림을 먼저 보내면 갱신 전 상태로 재빌드되는 레이스 발생).
+        final before = monitors;
         await refresh(silent: true);
+        _record(
+          kind: AlignmentLogKind.autoRestore,
+          success: true,
+          templateName: activeTemplate?.name,
+          trigger: e.trigger,
+          before: before,
+        );
       } else {
         lastMessage = '자동 복원 실패: ${e.error ?? "알 수 없는 오류"}';
+        _record(
+          kind: AlignmentLogKind.autoRestore,
+          success: false,
+          templateName: activeTemplate?.name,
+          trigger: e.trigger,
+          error: e.error,
+        );
       }
       notifyListeners();
     });
@@ -158,6 +176,48 @@ class AppState extends ChangeNotifier {
     return false;
   }
 
+  // ---- 정렬 로그 ----
+
+  List<AlignmentLogEntry> get logEntries => log.entriesNewestFirst;
+
+  Future<void> clearLog() async {
+    await log.clear();
+    notifyListeners();
+  }
+
+  void _record({
+    required AlignmentLogKind kind,
+    required bool success,
+    String? templateName,
+    WatchdogTrigger? trigger,
+    String? error,
+    List<MonitorInfo>? before,
+    List<MonitorInfo>? after,
+  }) {
+    try {
+      log.append(AlignmentLogEntry(
+        at: DateTime.now(),
+        kind: kind,
+        success: success,
+        monitorCount: (after ?? monitors).length,
+        templateName: templateName,
+        trigger: switch (trigger) {
+          WatchdogTrigger.displayEvent => 'event',
+          WatchdogTrigger.startup => 'startup',
+          WatchdogTrigger.poll => 'poll',
+          null => 'user',
+        },
+        error: error,
+        // before를 알 때만 변경 요약을 남긴다(실패 경로는 원인만 기록).
+        changes: before != null
+            ? describeMonitorChanges(before, after ?? monitors)
+            : const [],
+      ));
+    } catch (_) {
+      // 로그 실패가 정렬 동작 자체를 방해하지 않는다.
+    }
+  }
+
   MonitorTarget? targetOf(String identityKey) =>
       _canvasTargets.where((t) => t.identityKey == identityKey).firstOrNull;
 
@@ -218,6 +278,7 @@ class AppState extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
+      final before = monitors;
       _undoSnapshot = monitors;
       final result = await backend.apply(_canvasTargets);
       if (result.success) {
@@ -226,8 +287,18 @@ class AppState extends ChangeNotifier {
         watchdog.notifyAppliedExternally();
         watchdog.resetFailures();
         lastMessage = '배치가 적용되었습니다';
+        _record(
+          kind: AlignmentLogKind.manualApply,
+          success: true,
+          before: before,
+          after: result.appliedLayout,
+        );
       } else {
         lastMessage = '적용 실패: ${result.error}';
+        _record(
+            kind: AlignmentLogKind.manualApply,
+            success: false,
+            error: result.error);
       }
       return result.success;
     } finally {
@@ -245,14 +316,23 @@ class AppState extends ChangeNotifier {
       final targets = [
         for (final m in _undoSnapshot!) MonitorTarget.fromInfo(m)
       ];
+      final before = await backend.enumerate();
       final result = await backend.apply(targets);
       if (result.success) {
         await refresh(silent: true);
         watchdog.notifyAppliedExternally();
         _undoSnapshot = null;
         lastMessage = '이전 상태로 되돌렸습니다';
+        _record(
+          kind: AlignmentLogKind.undo,
+          success: true,
+          before: before,
+          after: result.appliedLayout,
+        );
       } else {
         lastMessage = '되돌리기 실패: ${result.error}';
+        _record(
+            kind: AlignmentLogKind.undo, success: false, error: result.error);
       }
       return result.success;
     } finally {
@@ -330,8 +410,21 @@ class AppState extends ChangeNotifier {
         watchdog.notifyAppliedExternally();
         watchdog.resetFailures();
         lastMessage = '템플릿 "${t.name}" 적용됨';
+        _record(
+          kind: AlignmentLogKind.templateApply,
+          success: true,
+          templateName: t.name,
+          before: current,
+          after: result.appliedLayout,
+        );
       } else {
         lastMessage = '적용 실패: ${result.error}';
+        _record(
+          kind: AlignmentLogKind.templateApply,
+          success: false,
+          templateName: t.name,
+          error: result.error,
+        );
       }
       return result.success;
     } finally {

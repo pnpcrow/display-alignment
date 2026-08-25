@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:display_alignment/app.dart';
+import 'package:display_alignment/core/alignment_log.dart';
 import 'package:display_alignment/core/app_state.dart';
 import 'package:display_alignment/core/display_backend.dart';
 import 'package:display_alignment/core/models.dart' as m;
 import 'package:display_alignment/core/watchdog.dart' show WatchdogConfig;
 import 'package:display_alignment/ui/pages/dashboard_page.dart';
+import 'package:display_alignment/ui/pages/history_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 앱 셸 반응성 회귀 테스트 — AppState 알림이 화면 재빌드로 이어지는지.
@@ -95,6 +97,21 @@ void main() {
             '(동일 인스턴스면 Flutter가 재빌드를 건너뛴다)');
   });
 
+  testWidgets('기록 탭 — 수동 적용 이력이 목록에 표시된다', (tester) async {
+    final state = await AppState.forTesting(
+        _FakeBackend([_mon('a')]), tmp.path);
+    state.moveTarget('a', 100, 0);
+    await state.applyCanvas();
+
+    await tester.pumpWidget(DisplayAlignApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기록'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('수동 적용'), findsOneWidget);
+    expect(find.byType(HistoryPage), findsOneWidget);
+  });
+
   testWidgets('템플릿 저장 → 목록에 탭 전환 없이 즉시 반영', (tester) async {
     final state = await AppState.forTesting(
         _FakeBackend([_mon('a')]), tmp.path);
@@ -170,6 +187,14 @@ void main() {
     expect(state.canvasTargets.last.x, 1920,
         reason: '복원 후 열거 결과가 캔버스 타깃에 반영되어야 한다');
     expect(state.lastMessage, contains('자동 복원'));
+
+    // 자동 복원이 로그에 남는다 (kind/트리거/템플릿명).
+    final entry = state.logEntries.first;
+    expect(entry.kind, AlignmentLogKind.autoRestore);
+    expect(entry.success, isTrue);
+    expect(entry.trigger, 'event');
+    expect(entry.templateName, 'T');
+    expect(entry.changes.single, contains('2200'));
 
     // 스낵바 타이머 정리.
     await tester.pump(const Duration(seconds: 5));

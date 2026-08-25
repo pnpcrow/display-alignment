@@ -18,15 +18,20 @@ enum WatchdogStatus {
   disabledByFailures,
 }
 
+/// 복원을 유발한 경로 — 로그 표시용.
+enum WatchdogTrigger { displayEvent, startup, poll }
+
 class WatchdogEvent {
   const WatchdogEvent({
     required this.restored,
     this.error,
     required this.at,
+    this.trigger = WatchdogTrigger.poll,
   });
   final bool restored;
   final String? error;
   final DateTime at;
+  final WatchdogTrigger trigger;
 }
 
 class WatchdogConfig {
@@ -80,12 +85,14 @@ class Watchdog {
     _eventSub?.cancel();
     _eventSub = backend.displayEvents.listen((_) => onDisplayEvent());
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(config.pollInterval, (_) => _compare());
+    _pollTimer = Timer.periodic(
+        config.pollInterval, (_) => _compare(WatchdogTrigger.poll));
     // 시작 즉시 복원 — 활성 템플릿과 다른 배치로 부팅/재시작된 경우
     // 30초 폴링을 기다리지 않고 안정 대기 후 바로 맞춘다.
     _startupTimer?.cancel();
     if (startupRestoreEnabled()) {
-      _startupTimer = Timer(config.startupDelay, _compare);
+      _startupTimer =
+          Timer(config.startupDelay, () => _compare(WatchdogTrigger.startup));
     }
   }
 
@@ -106,10 +113,11 @@ class Watchdog {
     if (status == WatchdogStatus.disabledByFailures) return;
     status = WatchdogStatus.debouncing;
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(config.debounce, _compare);
+    _debounceTimer = Timer(
+        config.debounce, () => _compare(WatchdogTrigger.displayEvent));
   }
 
-  Future<void> _compare() async {
+  Future<void> _compare(WatchdogTrigger trigger) async {
     if (status == WatchdogStatus.disabledByFailures) return;
     final template = activeTemplateProvider();
     if (template == null) {
@@ -150,7 +158,7 @@ class Watchdog {
       _consecutiveFailures = 0;
       _lastApplyAt = DateTime.now();
       status = WatchdogStatus.idle;
-      _controller.add(WatchdogEvent(restored: true, at: now));
+      _controller.add(WatchdogEvent(restored: true, at: now, trigger: trigger));
     } else {
       _consecutiveFailures++;
       if (_consecutiveFailures >= config.maxConsecutiveFailures) {
@@ -158,8 +166,8 @@ class Watchdog {
       } else {
         status = WatchdogStatus.idle;
       }
-      _controller.add(
-          WatchdogEvent(restored: false, error: result.error, at: now));
+      _controller.add(WatchdogEvent(
+          restored: false, error: result.error, at: now, trigger: trigger));
     }
   }
 

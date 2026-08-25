@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'core/app_state.dart';
 import 'ui/i18n.dart';
 import 'ui/pages/dashboard_page.dart';
+import 'ui/pages/history_page.dart';
 import 'ui/pages/settings_page.dart';
 import 'ui/pages/templates_page.dart';
 
@@ -67,6 +68,7 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
             final page = switch (_navIndex) {
               0 => DashboardPage(state: state, onMessage: _showMessage),
               1 => TemplatesPage(state: state, onMessage: _showMessage),
+              2 => HistoryPage(state: state, onMessage: _showMessage),
               _ => SettingsPage(state: state, onMessage: _showMessage),
             };
             return Row(
@@ -85,6 +87,11 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
                       icon: const Icon(Icons.playlist_add_check_outlined),
                       selectedIcon: const Icon(Icons.playlist_add_check),
                       label: Text(tr('nav.templates', lang)),
+                    ),
+                    NavigationRailDestination(
+                      icon: const Icon(Icons.history_outlined),
+                      selectedIcon: const Icon(Icons.history),
+                      label: Text(tr('nav.history', lang)),
                     ),
                     NavigationRailDestination(
                       icon: const Icon(Icons.settings_outlined),
