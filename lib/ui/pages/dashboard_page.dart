@@ -49,9 +49,7 @@ class DashboardPage extends StatelessWidget {
           Expanded(
             child: Card(
               margin: EdgeInsets.zero,
-              elevation: 0,
               clipBehavior: Clip.antiAlias,
-              color: scheme.surfaceContainerLow,
               child: MonitorCanvas(
                 monitors: monitors,
                 selectedKey: state.selectedKey,
@@ -102,12 +100,13 @@ class DashboardPage extends StatelessWidget {
           label: Text(tr('dash.refresh', _lang)),
         ),
         const SizedBox(width: 8),
-        OutlinedButton(
+        TextButton.icon(
           onPressed: state.isDirty ? state.revertCanvas : null,
-          child: Text(tr('dash.revert', _lang)),
+          icon: const Icon(Icons.restart_alt_outlined),
+          label: Text(tr('dash.revert', _lang)),
         ),
         const SizedBox(width: 8),
-        OutlinedButton.icon(
+        TextButton.icon(
           onPressed: state.canUndo
               ? () async {
                   final ok = await state.undoApply();

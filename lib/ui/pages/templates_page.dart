@@ -109,8 +109,6 @@ class TemplatesPage extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 0,
-      color: scheme.surfaceContainerLow,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(

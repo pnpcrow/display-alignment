@@ -93,11 +93,6 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
                     ),
                   ],
                 ),
-                VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
                 Expanded(child: page),
               ],
             );
@@ -112,18 +107,19 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
       seedColor: const Color(0xFF0061A4), // 인디고 계열 시드
       brightness: brightness,
     );
+    // '깔끔한' 크롬: 배경 톤 차이로 영역을 구분하고 선은 최소화한다.
+    // (캔버스의 모니터 외곽선은 사용자 요구대로 유지·강화 — monitor_canvas.dart)
+    final scaffold = brightness == Brightness.light
+        ? scheme.surfaceContainerLowest
+        : scheme.surface;
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
       visualDensity: VisualDensity.compact,
       fontFamily: 'Segoe UI',
-      scaffoldBackgroundColor: brightness == Brightness.light
-          ? scheme.surfaceContainerLowest
-          : scheme.surface,
+      scaffoldBackgroundColor: scaffold,
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: brightness == Brightness.light
-            ? scheme.surfaceContainerLow
-            : scheme.surfaceContainerLowest,
+        backgroundColor: scaffold, // 본문과 한 덩어리로
         selectedIconTheme: IconThemeData(color: scheme.onSecondaryContainer),
         selectedLabelTextStyle: TextStyle(
           color: scheme.onSecondaryContainer,
@@ -131,6 +127,19 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
         ),
         indicatorColor: scheme.secondaryContainer,
       ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      chipTheme: const ChipThemeData(side: BorderSide.none),
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant.withValues(alpha: 0.5),
+        thickness: 1,
+        space: 16,
+      ),
+      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     );
   }
 

@@ -488,10 +488,12 @@ class _LayoutPainter extends CustomPainter {
         scheme.surface,
       );
       final fillPaint = Paint()..color = fill;
+      // 앱 크롬은 무테두리로 정리했지만 모니터 외곽선은 명확히 유지한다
+      // (사용자 요구: 디스플레이의 외곽선은 표시되어야 함).
       final borderPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = selected ? 6 : 3
-        ..color = selected ? scheme.primary : scheme.outlineVariant;
+        ..color = selected ? scheme.primary : scheme.outline;
       final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(18));
 
       canvas.drawRRect(rrect, fillPaint);

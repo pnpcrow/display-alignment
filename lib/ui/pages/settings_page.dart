@@ -122,8 +122,6 @@ class _SettingsPageState extends State<SettingsPage> {
       String subtitle, bool value, ValueChanged<bool> onChanged) {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      color: scheme.surfaceContainerLow,
       child: SwitchListTile(
         secondary: Icon(icon, color: scheme.primary),
         title: Text(title),
