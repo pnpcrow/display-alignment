@@ -74,6 +74,37 @@ m.MonitorInfo _mon(String key, {int x = 0, int y = 0, bool primary = true}) =>
       isPrimary: primary,
     );
 
+/// a(주,0,0) + b(1920,0) 두 모니터 템플릿.
+m.LayoutTemplate _tpl() => m.LayoutTemplate(
+      id: 'tt',
+      name: 'T',
+      createdAt: DateTime(2026),
+      monitors: const [
+        m.MonitorTemplateEntry(
+          identityKey: 'a',
+          displayName: 'a',
+          offsetX: 0,
+          offsetY: 0,
+          width: 1920,
+          height: 1080,
+          orientation: m.Orientation.landscape,
+          frequency: 60,
+          isPrimary: true,
+        ),
+        m.MonitorTemplateEntry(
+          identityKey: 'b',
+          displayName: 'b',
+          offsetX: 1920,
+          offsetY: 0,
+          width: 1920,
+          height: 1080,
+          orientation: m.Orientation.landscape,
+          frequency: 60,
+          isPrimary: false,
+        ),
+      ],
+    );
+
 void main() {
   late Directory tmp;
 
@@ -205,8 +236,44 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('자동 복원 실패는 기록에 남기지 않는다', (tester) async {
-    // 적용이 계속 실패하는 백엔드 — 바탕 화면은 이미 원하는 배치라
+  testWidgets('실행 중 배치가 깨졌다가 복원되면 기록된다 (마지막 열거 상태와 무관하게)', (tester) async {
+    // 회귀: AppState의 마지막 열거(깨지기 전 정상 배치)와 복원 결과를
+    // 비교하면 변화가 없어 보여 실제 복원이 no-op로 오판되었다.
+    // 워치독이 비교한 '깨진 배치 → 복원 배치'가 기록에 와야 한다.
+    final backend = _FakeBackend([_mon('a', primary: true), _mon('b', x: 1920)]);
+    final state = await AppState.forTesting(backend, tmp.path,
+        watchdogConfig: const WatchdogConfig(
+          debounce: Duration(milliseconds: 10),
+          selfApplyGuard: Duration(milliseconds: 10),
+          cooldown: Duration(milliseconds: 10),
+          pollInterval: Duration(minutes: 30),
+        ));
+    state.templates = [_tpl()];
+    state.settings = state.settings.copyWith(
+        activeTemplateId: 'tt', startupRestore: false, notifyOnRestore: false);
+
+    // 앱이 인지한 상태 = 템플릿과 일치하는 정상 배치.
+    expect(state.monitors.last.x, 1920);
+
+    // 외부에서 배치가 깨짐 (b가 2200으로 이동).
+    backend.current = [
+      _mon('a', primary: true),
+      _mon('b', x: 2200, primary: false),
+    ];
+    state.watchdog.onDisplayEvent();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(state.canvasTargets.last.x, 1920, reason: '복원됨');
+    final entry = state.logEntries.single;
+    expect(entry.kind, AlignmentLogKind.autoRestore);
+    expect(entry.success, isTrue);
+    expect(entry.trigger, 'event');
+    expect(entry.changes.single, contains('(2200, 0) → (1920, 0)'),
+        reason: '깨진 배치→복원 배치의 실제 이동이 기록되어야 한다');
+    state.dispose();
+  });
+
+  testWidgets('자동 복원 실패는 기록에 남기지 않는다', (tester) async {    // 적용이 계속 실패하는 백엔드 — 바탕 화면은 이미 원하는 배치라
     // 실제 정렬이 일어나지 않는 상황과 같다.
     final backend = _FakeBackend([_mon('a'), _mon('b', x: 2200)],
         failWith: '적용 후 상태가 목표와 일치하지 않습니다');

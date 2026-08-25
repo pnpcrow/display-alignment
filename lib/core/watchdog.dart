@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 
+import 'alignment_log.dart' show describeMonitorChanges;
 import 'display_backend.dart';
 import 'models.dart';
 import 'template_match.dart';
@@ -27,11 +28,17 @@ class WatchdogEvent {
     this.error,
     required this.at,
     this.trigger = WatchdogTrigger.poll,
+    this.changes = const [],
   });
   final bool restored;
   final String? error;
   final DateTime at;
   final WatchdogTrigger trigger;
+
+  /// 복원으로 실제로 바뀐 내용(모니터별 요약) — 로그 판정에 사용.
+  /// 워치독만 아는 '깨진 배치 → 복원 배치' 비교 결과다 (AppState의
+  /// 마지막 열거 상태는 깨지기 전이라 비교하면 항상 변화가 없어 보인다).
+  final List<String> changes;
 }
 
 class WatchdogConfig {
@@ -158,7 +165,14 @@ class Watchdog {
       _consecutiveFailures = 0;
       _lastApplyAt = DateTime.now();
       status = WatchdogStatus.idle;
-      _controller.add(WatchdogEvent(restored: true, at: now, trigger: trigger));
+      _controller.add(WatchdogEvent(
+        restored: true,
+        at: now,
+        trigger: trigger,
+        // 복원 전후를 워치독의 열거 기준으로 비교해야 실제 이동이 보인다.
+        changes: describeMonitorChanges(
+            current, result.appliedLayout ?? current),
+      ));
     } else {
       _consecutiveFailures++;
       if (_consecutiveFailures >= config.maxConsecutiveFailures) {

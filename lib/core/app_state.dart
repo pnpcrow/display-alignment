@@ -94,15 +94,17 @@ class AppState extends ChangeNotifier {
         lastMessage = '템플릿이 자동 복원되었습니다';
         // 열거가 끝난 뒤에 알려야 대시보드가 복원된 배치로 갱신된다
         // (알림을 먼저 보내면 갱신 전 상태로 재빌드되는 레이스 발생).
-        final before = monitors;
         await refresh(silent: true);
+        // 변경 요약은 워치독이 비교한 '깨진 배치 → 복원 배치'를 쓴다.
+        // AppState의 마지막 열거 상태와 비교하면 복원이 제자리 돌아온
+        // 것처럼 보여 실제 복원도 no-op로 오판한다.
         _record(
           kind: AlignmentLogKind.autoRestore,
           success: true,
           isUserInitiated: false,
           templateName: activeTemplate?.name,
           trigger: e.trigger,
-          before: before,
+          changes: e.changes,
         );
       } else {
         lastMessage = '자동 복원 실패: ${e.error ?? "알 수 없는 오류"}';
@@ -196,14 +198,16 @@ class AppState extends ChangeNotifier {
     String? error,
     List<MonitorInfo>? before,
     List<MonitorInfo>? after,
+    List<String>? changes,
   }) {
     // 실제로 배치가 변한 적용만 남긴다 — 이미 정렬된 상태에서의 no-op
     // 적용은 기록하지 않는다. 실패는 사용자가 직접 요청한 적용만 진단
     // 용도로 남긴다(자동 복원 실패는 알림·상태로 충분).
-    final changes = before != null
-        ? describeMonitorChanges(before, after ?? monitors)
-        : const <String>[];
-    if (changes.isEmpty && !(isUserInitiated && !success)) return;
+    final effective = changes ??
+        (before != null
+            ? describeMonitorChanges(before, after ?? monitors)
+            : const <String>[]);
+    if (effective.isEmpty && !(isUserInitiated && !success)) return;
     try {
       log.append(AlignmentLogEntry(
         at: DateTime.now(),
@@ -218,7 +222,7 @@ class AppState extends ChangeNotifier {
           null => 'user',
         },
         error: error,
-        changes: changes,
+        changes: effective,
       ));
     } catch (_) {
       // 로그 실패가 정렬 동작 자체를 방해하지 않는다.
