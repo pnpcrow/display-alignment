@@ -301,6 +301,10 @@ void main(List<String> args) {
       move(args.length > 1 ? args[1] : 'fhd');
     case 'observe':
       observe(args.length > 1 ? args[1] : 'fhd');
+    case 'dump':
+      for (final m in enumerate()) {
+        print('${m.device} (${m.w}x${m.h}) @(${m.x},${m.y}) orient=${m.orient} primary=${m.primary}');
+      }
     case 'cleanup':
       cleanup();
     default:

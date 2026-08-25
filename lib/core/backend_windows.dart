@@ -320,8 +320,9 @@ class WindowsDisplayBackend implements DisplayBackend {
           current.where((c) => c.identity.identityKey == t.identityKey).toList();
       if (m.length != 1) return false;
       final c = m.first;
-      if (c.x != t.x ||
-          c.y != t.y ||
+      // 위치는 드라이버 반올림을 고려해 근사 비교(kPositionTolerance).
+      if (!positionNear(c.x, t.x) ||
+          !positionNear(c.y, t.y) ||
           c.width != t.width ||
           c.height != t.height ||
           c.orientation != t.orientation) {

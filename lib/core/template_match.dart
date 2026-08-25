@@ -100,8 +100,9 @@ bool layoutMatches(
     if (m == null) return false;
     final tx = entry.isPrimary ? 0 : entry.offsetX;
     final ty = entry.isPrimary ? 0 : entry.offsetY;
-    if (m.x != tx ||
-        m.y != ty ||
+    // 위치는 드라이버 반올림을 고려해 근사 비교(kPositionTolerance).
+    if (!positionNear(m.x, tx) ||
+        !positionNear(m.y, ty) ||
         m.width != entry.width ||
         m.height != entry.height ||
         m.orientation != entry.orientation ||

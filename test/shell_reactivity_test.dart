@@ -37,16 +37,18 @@ class _FakeBackend implements DisplayBackend {
   Future<m.ApplyResult> apply(List<m.MonitorTarget> targets) async {
     applyCalls++;
     applyTargets.add(targets);
-    if (failWith != null) {
-      return m.ApplyResult(success: false, error: failWith);
-    }
-    // 실제 OS처럼 적용 결과를 열거에 반영한다.
+    // 실제 OS처럼 적용 결과를 열거에 반영한다. 실패 시에도 부분 적용으로
+    // 물리 배치가 바뀔 수 있다(검증 실패 = 목표와 다르지만 이동은 됨).
     current = [
       for (final t in targets)
         current
             .firstWhere((c) => c.identity.identityKey == t.identityKey)
             .copyWith(x: t.x, y: t.y)
     ];
+    if (failWith != null) {
+      return m.ApplyResult(
+          success: false, error: failWith, appliedLayout: current);
+    }
     return m.ApplyResult(success: true, appliedLayout: current);
   }
 
@@ -326,6 +328,9 @@ void main() {
         reason: '실패는 알림으로는 전달');
     expect(state.logEntries, isEmpty,
         reason: '정렬이 실제로 작동하지 않은 자동 실패는 기록하지 않는다');
+    expect(state.canvasTargets.last.x, 1920,
+        reason: '검증 실패(부분 적용)라도 실제 배치가 바뀌었으면 '
+            '대시보드는 갱신되어야 한다');
     state.dispose();
   });
 }

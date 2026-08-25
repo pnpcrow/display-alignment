@@ -276,3 +276,12 @@ class ApplyResult {
   final String? failedDevice;
   final List<MonitorInfo>? appliedLayout;
 }
+
+/// 위치 비교 허용 오차(px).
+/// 일부 드라이버는 요청 좌표를 인접 픽셀로 반올림한다(예: AYANEO 가상
+/// 데스크톱에서 y가 1px 어긋남). 시각적으로 동일한 배치를 '불일치'로
+/// 오판하면 복원이 영구 실패·무한 재시도가 되므로 근사 일치를 허용한다.
+const int kPositionTolerance = 2;
+
+/// 두 위치가 허용 오차 안에서 같은지.
+bool positionNear(int a, int b) => (a - b).abs() <= kPositionTolerance;

@@ -162,6 +162,33 @@ void main() {
     expect(layoutMatches(t, moved, matchTemplate(t, moved)), isFalse);
   });
 
+  test('layoutMatches — 드라이버 반올림 수준(≤2px)의 차이는 일치로 본다', () {
+    // 실제 사례: AYANEO 가상 데스크톱에서 QHD y가 템플릿 1600 ↔ 실제 1599.
+    final t = LayoutTemplate(
+      id: 't1',
+      name: 'n',
+      createdAt: DateTime(2026),
+      monitors: [
+        entry('A', primary: true),
+        entry('B', dx: 3040, dy: 1600, w: 960, h: 640),
+      ],
+    );
+    final rounded =
+        [mon('A', primary: true), mon('B', x: 3040, y: 1599, w: 960, h: 640)];
+    expect(layoutMatches(t, rounded, matchTemplate(t, rounded)), isTrue,
+        reason: '1px 차이는 드라이버 반올림 — 이미 정렬된 상태로 봐야 한다');
+
+    final edge =
+        [mon('A', primary: true), mon('B', x: 3038, y: 1602, w: 960, h: 640)];
+    expect(layoutMatches(t, edge, matchTemplate(t, edge)), isTrue,
+        reason: '허용 오차 경계(2px)도 일치');
+
+    final off =
+        [mon('A', primary: true), mon('B', x: 3045, y: 1599, w: 960, h: 640)];
+    expect(layoutMatches(t, off, matchTemplate(t, off)), isFalse,
+        reason: '5px 차이는 실제 불일치');
+  });
+
   test('직렬화 왕복', () {
     final t = LayoutTemplate(
       id: 't9',

@@ -108,6 +108,9 @@ class AppState extends ChangeNotifier {
         );
       } else {
         lastMessage = '자동 복원 실패: ${e.error ?? "알 수 없는 오류"}';
+        // 실패로 보고되어도 부분 적용으로 실제 배치가 바뀌었을 수 있다 —
+        // 대시보드는 열거 결과로 갱신한다.
+        await refresh(silent: true);
         _record(
           kind: AlignmentLogKind.autoRestore,
           success: false,
