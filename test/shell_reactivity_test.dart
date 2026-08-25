@@ -48,6 +48,9 @@ class _FakeBackend implements DisplayBackend {
   Stream<String> get displayEvents => const Stream.empty();
 
   @override
+  Future<String?> wallpaperPath() async => null;
+
+  @override
   void dispose() {}
 }
 

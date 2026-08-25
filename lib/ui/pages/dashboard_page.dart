@@ -63,6 +63,7 @@ class DashboardPage extends StatelessWidget {
                       ? tr('msg.applied', _lang)
                       : '${tr("msg.applyFailed", _lang)}: ${state.lastMessage ?? ""}');
                 },
+                wallpaper: state.wallpaperPreview,
                 lang: _lang,
               ),
             ),

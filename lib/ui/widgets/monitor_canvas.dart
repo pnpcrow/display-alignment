@@ -12,6 +12,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,18 @@ import 'package:flutter/services.dart';
 import '../../core/models.dart';
 import '../../core/snap.dart';
 import '../i18n.dart';
+
+/// 바탕화면을 [dst]에 cover-fit으로 그릴 때 사용할 원본 잘림 사각형.
+/// (가로·세로 비율이 달라도 잘리는 영역이 중앙이 되도록 한다)
+Rect wallpaperCoverSrc(int srcW, int srcH, double dstW, double dstH) {
+  if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return Rect.zero;
+  final scale = math.max(dstW / srcW, dstH / srcH);
+  return Rect.fromCenter(
+    center: Offset(srcW / 2, srcH / 2),
+    width: dstW / scale,
+    height: dstH / scale,
+  );
+}
 
 /// 캔버스가 그릴 모니터 표시 모델 (AppState 캔버스 타깃 + 메타).
 class CanvasMonitor {
@@ -48,6 +61,7 @@ class MonitorCanvas extends StatefulWidget {
     required this.onRotate,
     required this.onSetPrimary,
     required this.onApply,
+    this.wallpaper,
     this.lang = 'ko',
   });
 
@@ -58,6 +72,9 @@ class MonitorCanvas extends StatefulWidget {
   final void Function(String key) onRotate;
   final void Function(String key) onSetPrimary;
   final VoidCallback onApply;
+
+  /// 미리보기로 그릴 바탕화면 이미지(없으면 단색).
+  final ui.Image? wallpaper;
   final String lang;
 
   @override
@@ -357,6 +374,7 @@ class _MonitorCanvasState extends State<MonitorCanvas> {
                   scheme: scheme,
                   lang: widget.lang,
                   padding: _padding,
+                  wallpaper: widget.wallpaper,
                 ),
               ),
             ),
@@ -461,6 +479,7 @@ class _LayoutPainter extends CustomPainter {
     required this.scheme,
     required this.lang,
     required this.padding,
+    this.wallpaper,
   });
 
   final List<CanvasMonitor> monitors;
@@ -469,6 +488,7 @@ class _LayoutPainter extends CustomPainter {
   final ColorScheme scheme;
   final String lang;
   final double padding;
+  final ui.Image? wallpaper;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -483,6 +503,27 @@ class _LayoutPainter extends CustomPainter {
         m.target.height.toDouble(),
       );
       final selected = m.identityKey == selectedKey;
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(18));
+
+      if (wallpaper != null) {
+        // 바탕화면 cover-fit + 어두운 스트림 — 라벨 가독성 확보.
+        final src = wallpaperCoverSrc(
+            wallpaper!.width, wallpaper!.height, rect.width, rect.height);
+        canvas.save();
+        canvas.clipRRect(rrect);
+        canvas.drawImageRect(
+          wallpaper!,
+          src,
+          rect,
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+        canvas.drawRect(
+          rect,
+          Paint()..color = const Color(0xFF000000).withValues(alpha: 0.55),
+        );
+        canvas.restore();
+      }
+
       final fill = Color.alphaBlend(
         scheme.primaryContainer.withValues(alpha: selected ? 0.55 : 0.32),
         scheme.surface,
@@ -494,7 +535,6 @@ class _LayoutPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = selected ? 6 : 3
         ..color = selected ? scheme.primary : scheme.outline;
-      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(18));
 
       canvas.drawRRect(rrect, fillPaint);
       canvas.drawRRect(rrect, borderPaint);
@@ -527,13 +567,18 @@ class _LayoutPainter extends CustomPainter {
   void _drawLabels(Canvas canvas, Rect rect, CanvasMonitor m) {
     // 배율과 무관하게 일정 크기로 그리기 위해 스케일 보정은 하지 않는다 —
     // 캔버스 기본 스케일(피팅)에서 읽을 수 있는 크기 사용.
+    // 바탕화면 위에서는 어두운 스트림 위이므로 밝은 글자를 쓴다.
+    final numberColor =
+        wallpaper != null ? const Color(0xFFFFFFFF) : scheme.onPrimaryContainer;
+    final metaColor =
+        wallpaper != null ? const Color(0xE6FFFFFF) : scheme.onSurfaceVariant;
     final numberSpan = TextPainter(
       text: TextSpan(
         text: '${m.number}',
         style: TextStyle(
           fontSize: math.max(48, rect.shortestSide * 0.28),
           fontWeight: FontWeight.w600,
-          color: scheme.onPrimaryContainer,
+          color: numberColor,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -552,7 +597,7 @@ class _LayoutPainter extends CustomPainter {
         text: meta,
         style: TextStyle(
           fontSize: math.max(22, rect.shortestSide * 0.08),
-          color: scheme.onSurfaceVariant,
+          color: metaColor,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -581,5 +626,6 @@ class _LayoutPainter extends CustomPainter {
   bool shouldRepaint(covariant _LayoutPainter old) =>
       old.monitors != monitors ||
       old.selectedKey != selectedKey ||
-      old.guide != guide;
+      old.guide != guide ||
+      old.wallpaper != wallpaper;
 }

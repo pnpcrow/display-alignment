@@ -20,6 +20,7 @@ import 'edid.dart';
 import 'models.dart';
 
 const _edFlagInterfaceName = 0x00000001; // EDD_GET_DEVICE_INTERFACE_NAME
+const _spiGetDesktopWallpaper = 0x0073; // SPI_GETDESKTOPWALLPAPER
 
 const _dispChangeNames = {
   0: '성공',
@@ -66,6 +67,30 @@ class WindowsDisplayBackend implements DisplayBackend {
   Stream<String> get displayEvents {
     _bindChannel();
     return _events.stream;
+  }
+
+  @override
+  Future<String?> wallpaperPath() async {
+    // SPI_GETDESKTOPWALLPAPER는 실제 표시 중인 이미지(슬라이드쇼 트랜스코딩본
+    // 포함)를 돌려준다. 실패 시 레지스트리 원본 경로로 폴백.
+    final buf = calloc<Uint16>(MAX_PATH + 1);
+    try {
+      if (SystemParametersInfo(
+              _spiGetDesktopWallpaper, MAX_PATH + 1, buf.cast(), 0) !=
+          0) {
+        final s = buf.cast<Utf16>().toDartString();
+        if (s.isNotEmpty) return s;
+      }
+    } finally {
+      calloc.free(buf);
+    }
+    try {
+      final key = Registry.openPath(RegistryHive.currentUser,
+          path: r'Control Panel\Desktop');
+      return key.getStringValue('Wallpaper');
+    } on WindowsException {
+      return null;
+    }
   }
 
   @override

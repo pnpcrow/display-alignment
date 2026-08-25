@@ -50,6 +50,10 @@ abstract class DisplayBackend {
   /// OS 원본 이벤트 스트림(있는 경우). Watchdog이 소비한다.
   Stream<String> get displayEvents;
 
+  /// 현재 바탕화면 이미지 파일 경로(캔버스 미리보기용). 없으면 null.
+  /// 기본 구현은 미지원(null) — Windows 구현이 제공한다.
+  Future<String?> wallpaperPath() async => null;
+
   /// 백엔드 리소스 해제.
   void dispose() {}
 }

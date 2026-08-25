@@ -2,8 +2,10 @@
 library;
 
 import 'dart:async';
+import 'dart:io' as io;
+import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' hide Orientation;
 import 'package:path_provider/path_provider.dart';
 
 import 'backend_windows.dart';
@@ -39,6 +41,10 @@ class AppState extends ChangeNotifier {
   bool busy = false;
   String? lastMessage;
   WatchdogEvent? lastWatchdogEvent;
+
+  /// 캔버스 미리보기용 바탕화면 이미지(디코딩된 것). 없으면 단색 채움.
+  ui.Image? wallpaperPreview;
+  String? _wallpaperPath;
 
   static Future<AppState> create() async {
     if (_instance != null) return _instance!;
@@ -106,9 +112,33 @@ class AppState extends ChangeNotifier {
   Future<void> refresh({bool silent = false}) async {
     monitors = await backend.enumerate();
     _canvasTargets = [for (final m in monitors) MonitorTarget.fromInfo(m)];
+    await _refreshWallpaper();
     if (!silent) {
       lastMessage = null;
       notifyListeners();
+    }
+  }
+
+  /// 바탕화면 미리보기 — 경로가 바뀐 경우에만 다시 디코딩한다(메모리 절약).
+  Future<void> _refreshWallpaper() async {
+    final path = await backend.wallpaperPath();
+    if (path == _wallpaperPath) return;
+    _wallpaperPath = path;
+    final old = wallpaperPreview;
+    ui.Image? next;
+    if (path != null) {
+      try {
+        final bytes = await io.File(path).readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1600);
+        next = (await codec.getNextFrame()).image;
+      } catch (_) {
+        // 슬라이드쇼 전환 중 일시적 접근 실패 등 — 미리보기 없이 계속.
+      }
+    }
+    wallpaperPreview = next;
+    if (old != null && old != next) {
+      // 이번 프레임이 그리기를 마친 뒤 해제한다.
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     }
   }
 
@@ -341,6 +371,8 @@ class AppState extends ChangeNotifier {
   void dispose() {
     watchdog.dispose();
     backend.dispose();
+    wallpaperPreview?.dispose();
+    wallpaperPreview = null;
     super.dispose();
   }
 }
