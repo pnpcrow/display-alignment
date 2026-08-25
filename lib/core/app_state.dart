@@ -55,29 +55,37 @@ class AppState extends ChangeNotifier {
     return dir.path;
   }
 
-  /// 위젯 테스트용 — path_provider/워치독 타이머 없이 초기화한다.
+  /// 위젯 테스트용 — path_provider 없이 초기화(워치독 타이머는 시작 안 함).
   @visibleForTesting
-  static Future<AppState> forTesting(DisplayBackend backend, String dir) async {
+  static Future<AppState> forTesting(
+    DisplayBackend backend,
+    String dir, {
+    WatchdogConfig watchdogConfig = const WatchdogConfig(),
+  }) async {
     final state = AppState._(backend, TemplateStore(dir));
-    await state._init(startWatchdog: false);
+    await state._init(startWatchdog: false, watchdogConfig: watchdogConfig);
     return state;
   }
 
-  Future<void> _init({bool startWatchdog = true}) async {
+  Future<void> _init(
+      {bool startWatchdog = true,
+      WatchdogConfig watchdogConfig = const WatchdogConfig()}) async {
     settings = store.loadSettings();
     templates = store.listTemplates();
     watchdog = Watchdog(
       backend: backend,
-      config: const WatchdogConfig(),
+      config: watchdogConfig,
     );
     watchdog.activeTemplateProvider = () => activeTemplate;
     watchdog.autoRestoreEnabled = () => settings.autoRestore;
     watchdog.startupRestoreEnabled = () => settings.startupRestore;
-    watchdog.events.listen((e) {
+    watchdog.events.listen((e) async {
       lastWatchdogEvent = e;
       if (e.restored) {
         lastMessage = '템플릿이 자동 복원되었습니다';
-        refresh(silent: true);
+        // 열거가 끝난 뒤에 알려야 대시보드가 복원된 배치로 갱신된다
+        // (알림을 먼저 보내면 갱신 전 상태로 재빌드되는 레이스 발생).
+        await refresh(silent: true);
       } else {
         lastMessage = '자동 복원 실패: ${e.error ?? "알 수 없는 오류"}';
       }

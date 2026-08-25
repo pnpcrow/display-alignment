@@ -4,15 +4,18 @@ import 'package:display_alignment/app.dart';
 import 'package:display_alignment/core/app_state.dart';
 import 'package:display_alignment/core/display_backend.dart';
 import 'package:display_alignment/core/models.dart' as m;
+import 'package:display_alignment/core/watchdog.dart' show WatchdogConfig;
 import 'package:display_alignment/ui/pages/dashboard_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 앱 셸 반응성 회귀 테스트 — AppState 알림이 화면 재빌드로 이어지는지.
 /// (동일 위젯 인스턴스 재사용으로 재빌드가 건너뛰어지던 버그 방지)
 class _FakeBackend implements DisplayBackend {
-  _FakeBackend(this._monitors);
+  _FakeBackend(this.current);
 
-  final List<m.MonitorInfo> _monitors;
+  List<m.MonitorInfo> current;
+  int applyCalls = 0;
+  final List<List<m.MonitorTarget>> applyTargets = [];
 
   @override
   BackendCapabilities get capabilities => const BackendCapabilities(
@@ -25,11 +28,21 @@ class _FakeBackend implements DisplayBackend {
       );
 
   @override
-  Future<List<m.MonitorInfo>> enumerate() async => _monitors;
+  Future<List<m.MonitorInfo>> enumerate() async => current;
 
   @override
-  Future<m.ApplyResult> apply(List<m.MonitorTarget> targets) async =>
-      m.ApplyResult(success: true, appliedLayout: _monitors);
+  Future<m.ApplyResult> apply(List<m.MonitorTarget> targets) async {
+    applyCalls++;
+    applyTargets.add(targets);
+    // 실제 OS처럼 적용 결과를 열거에 반영한다.
+    current = [
+      for (final t in targets)
+        current
+            .firstWhere((c) => c.identity.identityKey == t.identityKey)
+            .copyWith(x: t.x, y: t.y)
+    ];
+    return m.ApplyResult(success: true, appliedLayout: current);
+  }
 
   @override
   Stream<String> get displayEvents => const Stream.empty();
@@ -97,5 +110,66 @@ void main() {
 
     expect(find.text('리액티브'), findsOneWidget,
         reason: '저장 직후 상태 갱신이 목록에 반영되어야 한다');
+  });
+
+  testWidgets('자동 복원 발생 → 대시보드가 복원된 배치로 갱신된다', (tester) async {
+    // 템플릿: a(주,0,0) + b(1920,0). 현재는 b가 2200에 있음(깨진 상태).
+    final backend = _FakeBackend([_mon('a', primary: true), _mon('b', x: 2200)]);
+    final state = await AppState.forTesting(backend, tmp.path,
+        watchdogConfig: const WatchdogConfig(
+          debounce: Duration(milliseconds: 10),
+          selfApplyGuard: Duration(milliseconds: 10),
+          cooldown: Duration(milliseconds: 10),
+          pollInterval: Duration(minutes: 30),
+        ));
+    state.templates = [
+      m.LayoutTemplate(
+        id: 'tt',
+        name: 'T',
+        createdAt: DateTime(2026),
+        monitors: const [
+          m.MonitorTemplateEntry(
+            identityKey: 'a',
+            displayName: 'a',
+            offsetX: 0,
+            offsetY: 0,
+            width: 1920,
+            height: 1080,
+            orientation: m.Orientation.landscape,
+            frequency: 60,
+            isPrimary: true,
+          ),
+          m.MonitorTemplateEntry(
+            identityKey: 'b',
+            displayName: 'b',
+            offsetX: 1920,
+            offsetY: 0,
+            width: 1920,
+            height: 1080,
+            orientation: m.Orientation.landscape,
+            frequency: 60,
+            isPrimary: false,
+          ),
+        ],
+      ),
+    ];
+    state.settings =
+        state.settings.copyWith(activeTemplateId: 'tt', startupRestore: false);
+
+    await tester.pumpWidget(DisplayAlignApp(state: state));
+    await tester.pumpAndSettle();
+    expect(state.canvasTargets.last.x, 2200, reason: '초기에는 깨진 배치 표시');
+
+    // 외부 변경 이벤트 → 워치독 복원 → AppState 갱신 → UI 재빌드.
+    state.watchdog.onDisplayEvent();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(state.canvasTargets.last.x, 1920,
+        reason: '복원 후 열거 결과가 캔버스 타깃에 반영되어야 한다');
+    expect(state.lastMessage, contains('자동 복원'));
+
+    // 스낵바 타이머 정리.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 }
