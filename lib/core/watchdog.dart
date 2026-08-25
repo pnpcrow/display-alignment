@@ -188,6 +188,14 @@ class Watchdog {
   /// 연속 실패 정지 후 사용자가 재가동할 때 호출.
   void resetFailures() => _consecutiveFailures = 0;
 
+  /// 연속 실패로 정지된 감시를 재가동하고 즉시 재검사한다.
+  /// (onDisplayEvent는 정지 상태에서 무시되므로 별도 진입점이 필요하다.)
+  void resume() {
+    resetFailures();
+    status = WatchdogStatus.idle;
+    onDisplayEvent();
+  }
+
   void dispose() {
     stop();
     _controller.close();

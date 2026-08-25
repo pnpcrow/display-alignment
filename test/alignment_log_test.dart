@@ -162,6 +162,18 @@ void main() {
           reason: '이미 정렬된 상태의 no-op 적용은 기록에 남지 않아야 한다');
       state.dispose();
     });
+
+    test('실패한 적용이 되돌리기 가능 상태를 오염하지 않는다', () async {
+      final backend =
+          _StatefulBackend([_mon('a')], failWith: '지원되지 않는 모드');
+      final state = await AppState.forTesting(backend, tmp.path);
+      state.moveTarget('a', 100, 0);
+      final ok = await state.applyCanvas();
+      expect(ok, isFalse);
+      expect(state.canUndo, isFalse,
+          reason: '적용에 실패했으면 되돌리기 스냅샷도 만들지 않는다');
+      state.dispose();
+    });
   });
 }
 

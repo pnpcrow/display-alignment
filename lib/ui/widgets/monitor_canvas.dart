@@ -41,12 +41,16 @@ class CanvasMonitor {
     required this.number,
     required this.displayName,
     required this.identityReliable,
+    this.fallbackKey,
   });
 
   final MonitorTarget target;
   final int number;
   final String displayName;
   final bool identityReliable;
+
+  /// 포트 기반 식별 키("instance:...") — 식별 정보 다이얼로그 표시용.
+  final String? fallbackKey;
 
   String get identityKey => target.identityKey;
 }
@@ -426,6 +430,17 @@ class _MonitorCanvasState extends State<MonitorCanvas> {
   }
 
   void _showIdentityInfo(CanvasMonitor m) {
+    // EDID 키 "edid:<제조사>-<제품16진>-<시리얼>"를 사람이 읽는 필드로 나눈다.
+    final edidFields = <String>[];
+    if (m.identityKey.startsWith('edid:')) {
+      final parts = m.identityKey.substring(5).split('-');
+      if (parts.length == 3) {
+        edidFields
+          ..add('제조사 코드: ${parts[0]}')
+          ..add('제품 코드: 0x${parts[1]}')
+          ..add('시리얼: ${parts[2]}');
+      }
+    }
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -434,13 +449,16 @@ class _MonitorCanvasState extends State<MonitorCanvas> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('key: ${m.identityKey}'),
-            const SizedBox(height: 4),
             Text('${m.target.width}×${m.target.height} @ '
-                '${m.target.frequency}Hz'),
+                '${m.target.frequency}Hz  ·  (${m.target.x}, ${m.target.y})'),
+            const SizedBox(height: 8),
+            Text('장치: ${m.target.deviceName}'),
             const SizedBox(height: 4),
-            Text('orientation: ${m.target.orientation.name}'),
-            const SizedBox(height: 4),
+            for (final f in edidFields) ...[Text(f), const SizedBox(height: 4)],
+            if (m.fallbackKey != null) ...[
+              Text('인스턴스: ${m.fallbackKey!.replaceFirst('instance:', '')}'),
+              const SizedBox(height: 4),
+            ],
             Text(m.identityReliable
                 ? 'EDID 시리얼 기반 식별'
                 : '⚠ 포트 기반 식별 (EDID 시리얼 없음)'),

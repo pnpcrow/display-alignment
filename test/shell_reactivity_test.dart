@@ -5,7 +5,8 @@ import 'package:display_alignment/core/alignment_log.dart';
 import 'package:display_alignment/core/app_state.dart';
 import 'package:display_alignment/core/display_backend.dart';
 import 'package:display_alignment/core/models.dart' as m;
-import 'package:display_alignment/core/watchdog.dart' show WatchdogConfig;
+import 'package:display_alignment/core/watchdog.dart'
+    show WatchdogConfig, WatchdogStatus;
 import 'package:display_alignment/ui/pages/dashboard_page.dart';
 import 'package:display_alignment/ui/pages/history_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,9 @@ class _FakeBackend implements DisplayBackend {
   final String? failWith;
   int applyCalls = 0;
   final List<List<m.MonitorTarget>> applyTargets = [];
+
+  /// apply 진입 시점 훅 — 적용이 유발한 디스플레이 이벤트 시뮬레이션.
+  void Function()? onApplyStart;
 
   @override
   BackendCapabilities get capabilities => const BackendCapabilities(
@@ -37,6 +41,7 @@ class _FakeBackend implements DisplayBackend {
   Future<m.ApplyResult> apply(List<m.MonitorTarget> targets) async {
     applyCalls++;
     applyTargets.add(targets);
+    onApplyStart?.call();
     // 실제 OS처럼 적용 결과를 열거에 반영한다. 실패 시에도 부분 적용으로
     // 물리 배치가 바뀔 수 있다(검증 실패 = 목표와 다르지만 이동은 됨).
     current = [
@@ -331,6 +336,67 @@ void main() {
     expect(state.canvasTargets.last.x, 1920,
         reason: '검증 실패(부분 적용)라도 실제 배치가 바뀌었으면 '
             '대시보드는 갱신되어야 한다');
+    state.dispose();
+  });
+
+  testWidgets('적용이 유발한 디스플레이 이벤트가 진행 중 적용과 충돌하지 않는다', (tester) async {
+    // 회귀: 자기 적용 가드가 적용 '후'에만 걸리면, 적용이 유발한 이벤트가
+    // 디바운스(생산 1.5s) 끝에 아직 진행 중인 적용과 경합해 이중 적용된다.
+    final backend = _FakeBackend([_mon('a', primary: true), _mon('b', x: 1920)]);
+    final state = await AppState.forTesting(backend, tmp.path,
+        watchdogConfig: const WatchdogConfig(
+          debounce: Duration(milliseconds: 10),
+          selfApplyGuard: Duration(seconds: 5), // 생산 값과 동일한 가드 창
+          cooldown: Duration(milliseconds: 10),
+          pollInterval: Duration(minutes: 30),
+        ));
+    state.templates = [_tpl()];
+    state.settings = state.settings.copyWith(
+        activeTemplateId: 'tt', startupRestore: false, notifyOnRestore: false);
+    // 적용 시작 직후(아직 적용 완료 전) 디스플레이 이벤트가 쏟아진다.
+    backend.onApplyStart = () => state.watchdog.onDisplayEvent();
+
+    // 캔버스에서 b를 템플릿과 다른 위치로 옮기고 적용.
+    state.moveTarget('b', 2200, 0);
+    await state.applyCanvas();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(backend.applyCalls, 1,
+        reason: '진행 중 적용을 워치독이 재적용(템플릿 되돌리기)해서는 안 된다');
+    expect(state.canvasTargets.last.x, 2200, reason: '사용자 적용 결과 유지');
+    state.dispose();
+  });
+
+  testWidgets('감시 정지 상태가 대시보드에 보이고 탭으로 재개된다', (tester) async {
+    final backend = _FakeBackend([_mon('a', primary: true), _mon('b', x: 1920)]);
+    final state = await AppState.forTesting(backend, tmp.path,
+        watchdogConfig: const WatchdogConfig(
+          debounce: Duration(milliseconds: 10),
+          selfApplyGuard: Duration(milliseconds: 10),
+          cooldown: Duration(milliseconds: 10),
+          pollInterval: Duration(minutes: 30),
+        ));
+    state.templates = [_tpl()];
+    state.settings = state.settings.copyWith(
+        activeTemplateId: 'tt', startupRestore: false, notifyOnRestore: false);
+
+    await tester.pumpWidget(DisplayAlignApp(state: state));
+    await tester.pumpAndSettle();
+    expect(find.text('자동 복원 대상: T'), findsOneWidget,
+        reason: '활성 템플릿이 대시보드에 보여야 한다');
+
+    // 연속 실패로 정지된 상황 시뮬레이션(실제로는 복원 실패 이벤트가 알림).
+    state.watchdog.status = WatchdogStatus.disabledByFailures;
+    state.select(null);
+    await tester.pump();
+    final pauseChip = find.textContaining('자동 복원 일시 정지');
+    expect(pauseChip, findsOneWidget, reason: '정지 상태가 대시보드에 보여야 한다');
+
+    await tester.tap(pauseChip);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(state.watchdog.status, isNot(WatchdogStatus.disabledByFailures),
+        reason: '칩을 탭하면 재가동되어 정지 상태에서 벗어난다');
     state.dispose();
   });
 }

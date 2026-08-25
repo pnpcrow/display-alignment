@@ -293,13 +293,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final before = monitors;
-      _undoSnapshot = monitors;
+      // 적용 '시작'을 워치독에 알린다 — 적용이 유발한 디스플레이 이벤트가
+      // 디바운스(1.5s) 끝에 아직 진행 중인 적용과 충돌하는 것을 막는다.
+      // (성공 후 재차 알려 가드 창을 이어간다.)
+      watchdog.notifyAppliedExternally();
       final result = await backend.apply(_canvasTargets);
       if (result.success) {
         monitors = result.appliedLayout ?? monitors;
         await refresh(silent: true);
         watchdog.notifyAppliedExternally();
         watchdog.resetFailures();
+        _undoSnapshot = before;
         lastMessage = '배치가 적용되었습니다';
         _record(
           kind: AlignmentLogKind.manualApply,
@@ -333,6 +337,7 @@ class AppState extends ChangeNotifier {
         for (final m in _undoSnapshot!) MonitorTarget.fromInfo(m)
       ];
       final before = await backend.enumerate();
+      watchdog.notifyAppliedExternally();
       final result = await backend.apply(targets);
       if (result.success) {
         await refresh(silent: true);
@@ -422,13 +427,14 @@ class AppState extends ChangeNotifier {
             : '장치 구성이 달라 적용할 수 없습니다';
         return false;
       }
-      _undoSnapshot = current;
+      watchdog.notifyAppliedExternally();
       final result = await backend.apply(match.buildTargets(t));
       if (result.success) {
         monitors = result.appliedLayout ?? current;
         await refresh(silent: true);
         watchdog.notifyAppliedExternally();
         watchdog.resetFailures();
+        _undoSnapshot = current;
         lastMessage = '템플릿 "${t.name}" 적용됨';
         _record(
           kind: AlignmentLogKind.templateApply,
@@ -481,6 +487,16 @@ class AppState extends ChangeNotifier {
 
   bool get anyUnreliableIdentity =>
       monitors.any((m) => !m.identity.reliable);
+
+  /// 워치독이 연속 실패로 자동 정지된 상태인가(대시보드 경고 표시용).
+  bool get watchdogDisabled =>
+      watchdog.status == WatchdogStatus.disabledByFailures;
+
+  /// 정지된 자동 복원을 재가동한다 — 실패 카운트 초기화 + 즉시 재검사.
+  void resumeWatchdog() {
+    watchdog.resume();
+    notifyListeners();
+  }
 
   @override
   void dispose() {

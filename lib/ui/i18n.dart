@@ -21,6 +21,8 @@ const _strings = <String, Map<String, String>>{
     'dash.rotate': '90° 회전',
     'dash.identityInfo': '식별 정보',
     'dash.monitorCount': '모니터 {n}대',
+    'dash.autoTemplate': '자동 복원 대상: {name}',
+    'dash.watchdogDisabled': '자동 복원 일시 정지(연속 실패) — 눌러서 재개',
     'dash.selected': '선택됨: #{n} {name}',
     'dash.noneSelected': '모니터 사각형을 클릭하면 선택됩니다 (드래그·화살표 키로 이동)',
     'dash.unreliableWarn':
@@ -111,6 +113,8 @@ const _strings = <String, Map<String, String>>{
     'dash.rotate': 'Rotate 90°',
     'dash.identityInfo': 'Identity details',
     'dash.monitorCount': '{n} monitors',
+    'dash.autoTemplate': 'Auto-restore: {name}',
+    'dash.watchdogDisabled': 'Auto-restore paused (failures) — tap to resume',
     'dash.selected': 'Selected: #{n} {name}',
     'dash.noneSelected': 'Click a monitor rectangle to select (move with drag or arrow keys)',
     'dash.unreliableWarn':

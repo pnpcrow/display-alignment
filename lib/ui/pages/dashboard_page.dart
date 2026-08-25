@@ -36,6 +36,12 @@ class DashboardPage extends StatelessWidget {
                   ?.identity
                   .reliable ??
               false,
+          fallbackKey: state.monitors
+                  .where((m) =>
+                      m.identity.identityKey == state.canvasTargets[i].identityKey)
+                  .firstOrNull
+                  ?.identity
+                  .fallbackKey,
         ),
     ];
 
@@ -160,6 +166,22 @@ class DashboardPage extends StatelessWidget {
               Text(tr('dash.monitorCount', _lang, {'n': count.toString()})),
           visualDensity: VisualDensity.compact,
         ),
+        if (state.activeTemplate != null && state.settings.autoRestore)
+          Chip(
+            avatar: Icon(Icons.auto_fix_high_outlined,
+                size: 18, color: scheme.primary),
+            label: Text(tr('dash.autoTemplate', _lang,
+                {'name': state.activeTemplate!.name})),
+            visualDensity: VisualDensity.compact,
+          ),
+        if (state.watchdogDisabled)
+          ActionChip(
+            avatar: Icon(Icons.pause_circle_outline,
+                size: 18, color: scheme.error),
+            label: Text(tr('dash.watchdogDisabled', _lang)),
+            visualDensity: VisualDensity.compact,
+            onPressed: state.resumeWatchdog,
+          ),
         if (selectedNumber != null)
           Chip(
             avatar: Icon(Icons.select_all, size: 18, color: scheme.primary),
