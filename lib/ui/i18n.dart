@@ -1,6 +1,16 @@
 /// 경량 i18n — 한국어 기본, 영문 폴백.
 library;
 
+import 'dart:ui' show PlatformDispatcher;
+
+/// 설정값('system' | 'ko' | 'en')을 표시 언어로 해석한다.
+/// 'system'이면 플랫폼 로케일을 따른다(한국어 → ko, 그 외 → en).
+String resolveLang(String setting) {
+  if (setting == 'ko' || setting == 'en') return setting;
+  final locale = PlatformDispatcher.instance.locale;
+  return locale.languageCode.toLowerCase().startsWith('ko') ? 'ko' : 'en';
+}
+
 const _strings = <String, Map<String, String>>{
   'ko': {
     'app.title': '디스플레이 정렬',
@@ -78,6 +88,11 @@ const _strings = <String, Map<String, String>>{
     'set.startup': 'Windows 시작 시 자동 실행',
     'set.startupDesc': '백그라운드에서 배치 변경을 감시합니다.',
     'set.language': '언어',
+    'set.lang.system': '시스템',
+    'set.theme': '테마',
+    'set.theme.system': '시스템',
+    'set.theme.light': '라이트',
+    'set.theme.dark': '다크',
     'set.restoreNow': '활성 템플릿 즉시 복원',
     'set.about': '정보',
     'set.aboutBody':
@@ -176,6 +191,11 @@ const _strings = <String, Map<String, String>>{
     'set.startup': 'Launch at Windows startup',
     'set.startupDesc': 'Watch layout changes in the background.',
     'set.language': 'Language',
+    'set.lang.system': 'System',
+    'set.theme': 'Theme',
+    'set.theme.system': 'System',
+    'set.theme.light': 'Light',
+    'set.theme.dark': 'Dark',
     'set.restoreNow': 'Restore active template now',
     'set.about': 'About',
     'set.aboutBody':

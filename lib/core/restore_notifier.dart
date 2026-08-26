@@ -41,7 +41,7 @@ class RestoreNotifier {
 
   Future<void> _onWatchdogEvent(WatchdogEvent e) async {
     final visible = await windowManager.isVisible();
-    final lang = _state.settings.language;
+    final lang = _state.displayLang;
     if (!shouldToastRestore(
         windowVisible: visible,
         notifyOnRestore: _state.settings.notifyOnRestore)) {

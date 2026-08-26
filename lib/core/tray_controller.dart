@@ -32,7 +32,7 @@ class AppTrayController with TrayListener, WindowListener {
     _state.addListener(_onStateChanged);
   }
 
-  String get _lang => _state.settings.language;
+  String get _lang => _state.displayLang;
 
   Future<void> _rebuildMenu() async {
     await TrayManager.instance.setToolTip(tr('app.title', _lang));

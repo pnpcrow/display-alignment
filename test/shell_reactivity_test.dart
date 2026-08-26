@@ -120,12 +120,23 @@ void main() {
   });
 
   tearDown(() {
-    tmp.deleteSync(recursive: true);
+    try {
+      tmp.deleteSync(recursive: true);
+    } on FileSystemException {
+      // 무시.
+    }
   });
 
+  /// 기본 언어가 'system'이 되어 테스트 로케일(en)로 해석되므로, 한국어
+  /// UI 문구를 찾는 이 파일의 테스트는 언어를 명시적으로 고정한다.
+  AppState koFixed(AppState state) {
+    state.settings = state.settings.copyWith(language: 'ko');
+    return state;
+  }
+
   testWidgets('선택 변경 알림 → 대시보드가 즉시 재빌드된다', (tester) async {
-    final state = await AppState.forTesting(
-        _FakeBackend([_mon('a')]), tmp.path);
+    final state = koFixed(await AppState.forTesting(
+        _FakeBackend([_mon("a")]), tmp.path));
     await tester.pumpWidget(DisplayAlignApp(state: state));
     await tester.pumpAndSettle();
 
@@ -140,8 +151,8 @@ void main() {
   });
 
   testWidgets('기록 탭 — 수동 적용 이력이 목록에 표시된다', (tester) async {
-    final state = await AppState.forTesting(
-        _FakeBackend([_mon('a')]), tmp.path);
+    final state = koFixed(await AppState.forTesting(
+        _FakeBackend([_mon("a")]), tmp.path));
     state.moveTarget('a', 100, 0);
     await state.applyCanvas();
 
@@ -155,8 +166,8 @@ void main() {
   });
 
   testWidgets('템플릿 저장 → 목록에 탭 전환 없이 즉시 반영', (tester) async {
-    final state = await AppState.forTesting(
-        _FakeBackend([_mon('a')]), tmp.path);
+    final state = koFixed(await AppState.forTesting(
+        _FakeBackend([_mon("a")]), tmp.path));
     // 앱 내 알림(스낵바)은 테스트 프레임 루프에서 무한 pump를 유발하므로 끈다.
     // testWidgets의 fake-async에서는 실제 파일 I/O가 완료되지 않으므로
     // 저장소 쓰기를 수반하는 호출은 runAsync로 실행한다.
@@ -177,13 +188,13 @@ void main() {
   testWidgets('자동 복원 발생 → 대시보드가 복원된 배치로 갱신된다', (tester) async {
     // 템플릿: a(주,0,0) + b(1920,0). 현재는 b가 2200에 있음(깨진 상태).
     final backend = _FakeBackend([_mon('a', primary: true), _mon('b', x: 2200)]);
-    final state = await AppState.forTesting(backend, tmp.path,
+    final state = koFixed(await AppState.forTesting(backend, tmp.path,
         watchdogConfig: const WatchdogConfig(
           debounce: Duration(milliseconds: 10),
           selfApplyGuard: Duration(milliseconds: 10),
           cooldown: Duration(milliseconds: 10),
           pollInterval: Duration(minutes: 30),
-        ));
+        )));
     state.templates = [
       m.LayoutTemplate(
         id: 'tt',
@@ -248,13 +259,13 @@ void main() {
     // 비교하면 변화가 없어 보여 실제 복원이 no-op로 오판되었다.
     // 워치독이 비교한 '깨진 배치 → 복원 배치'가 기록에 와야 한다.
     final backend = _FakeBackend([_mon('a', primary: true), _mon('b', x: 1920)]);
-    final state = await AppState.forTesting(backend, tmp.path,
+    final state = koFixed(await AppState.forTesting(backend, tmp.path,
         watchdogConfig: const WatchdogConfig(
           debounce: Duration(milliseconds: 10),
           selfApplyGuard: Duration(milliseconds: 10),
           cooldown: Duration(milliseconds: 10),
           pollInterval: Duration(minutes: 30),
-        ));
+        )));
     state.templates = [_tpl()];
     state.settings = state.settings.copyWith(
         activeTemplateId: 'tt', startupRestore: false, notifyOnRestore: false);
@@ -284,13 +295,13 @@ void main() {
     // 실제 정렬이 일어나지 않는 상황과 같다.
     final backend = _FakeBackend([_mon('a'), _mon('b', x: 2200)],
         failWith: '적용 후 상태가 목표와 일치하지 않습니다');
-    final state = await AppState.forTesting(backend, tmp.path,
+    final state = koFixed(await AppState.forTesting(backend, tmp.path,
         watchdogConfig: const WatchdogConfig(
           debounce: Duration(milliseconds: 10),
           selfApplyGuard: Duration(milliseconds: 10),
           cooldown: Duration(milliseconds: 10),
           pollInterval: Duration(minutes: 30),
-        ));
+        )));
     state.templates = [
       m.LayoutTemplate(
         id: 'tt',
@@ -343,13 +354,13 @@ void main() {
     // 회귀: 자기 적용 가드가 적용 '후'에만 걸리면, 적용이 유발한 이벤트가
     // 디바운스(생산 1.5s) 끝에 아직 진행 중인 적용과 경합해 이중 적용된다.
     final backend = _FakeBackend([_mon('a', primary: true), _mon('b', x: 1920)]);
-    final state = await AppState.forTesting(backend, tmp.path,
+    final state = koFixed(await AppState.forTesting(backend, tmp.path,
         watchdogConfig: const WatchdogConfig(
           debounce: Duration(milliseconds: 10),
           selfApplyGuard: Duration(seconds: 5), // 생산 값과 동일한 가드 창
           cooldown: Duration(milliseconds: 10),
           pollInterval: Duration(minutes: 30),
-        ));
+        )));
     state.templates = [_tpl()];
     state.settings = state.settings.copyWith(
         activeTemplateId: 'tt', startupRestore: false, notifyOnRestore: false);
@@ -369,13 +380,13 @@ void main() {
 
   testWidgets('감시 정지 상태가 대시보드에 보이고 탭으로 재개된다', (tester) async {
     final backend = _FakeBackend([_mon('a', primary: true), _mon('b', x: 1920)]);
-    final state = await AppState.forTesting(backend, tmp.path,
+    final state = koFixed(await AppState.forTesting(backend, tmp.path,
         watchdogConfig: const WatchdogConfig(
           debounce: Duration(milliseconds: 10),
           selfApplyGuard: Duration(milliseconds: 10),
           cooldown: Duration(milliseconds: 10),
           pollInterval: Duration(minutes: 30),
-        ));
+        )));
     state.templates = [_tpl()];
     state.settings = state.settings.copyWith(
         activeTemplateId: 'tt', startupRestore: false, notifyOnRestore: false);

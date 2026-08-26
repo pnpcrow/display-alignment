@@ -22,11 +22,19 @@ class DisplayAlignApp extends StatefulWidget {
 class _DisplayAlignAppState extends State<DisplayAlignApp> {
   int _navIndex = 0;
 
+  // MaterialApp(테마·제목)은 크롬 값이 바뀔 때만 재빌드 — 캔버스 드래그 등
+  // 잦은 상태 알림마다 앱 전체를 다시 만들지 않는다.
+  String? _appliedChrome;
+
   @override
   void initState() {
     super.initState();
+    _appliedChrome = _chromeKey();
     widget.state.addListener(_onStateChanged);
   }
+
+  String _chromeKey() =>
+      '${widget.state.settings.themeMode}|${widget.state.settings.language}';
 
   @override
   void dispose() {
@@ -41,6 +49,11 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
       _shownMessage = msg;
       _showMessage(msg);
     }
+    final chrome = _chromeKey();
+    if (chrome != _appliedChrome) {
+      _appliedChrome = chrome;
+      setState(() {});
+    }
   }
 
   String? _shownMessage;
@@ -50,9 +63,9 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
     final state = widget.state;
 
     return MaterialApp(
-      title: tr('app.title', state.settings.language),
+      title: tr('app.title', state.displayLang),
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.system,
+      themeMode: state.themeMode,
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),
       builder: (context, child) => child!,
@@ -64,7 +77,7 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
         body: ListenableBuilder(
           listenable: state,
           builder: (context, _) {
-            final lang = state.settings.language;
+            final lang = state.displayLang;
             final page = switch (_navIndex) {
               0 => DashboardPage(state: state, onMessage: _showMessage),
               1 => TemplatesPage(state: state, onMessage: _showMessage),

@@ -11,8 +11,9 @@ class AppSettings {
     this.autoRestore = true,
     this.startupRestore = true,
     this.activeTemplateId,
-    this.language = 'ko',
+    this.language = 'system',
     this.notifyOnRestore = true,
+    this.themeMode = 'system',
   });
 
   final bool autoRestore;
@@ -20,8 +21,13 @@ class AppSettings {
   /// 앱 시작 시 활성 템플릿과 다르면 즉시 복원한다.
   final bool startupRestore;
   final String? activeTemplateId;
+
+  /// 표시 언어 — 'system'(플랫폼 로케일) | 'ko' | 'en'.
   final String language;
   final bool notifyOnRestore;
+
+  /// 테마 — 'system' | 'light' | 'dark'.
+  final String themeMode;
 
   AppSettings copyWith({
     bool? autoRestore,
@@ -29,6 +35,7 @@ class AppSettings {
     String? activeTemplateId,
     bool clearActiveTemplate = false,
     String? language,
+    String? themeMode,
     bool? notifyOnRestore,
   }) =>
       AppSettings(
@@ -38,6 +45,7 @@ class AppSettings {
             ? null
             : activeTemplateId ?? this.activeTemplateId,
         language: language ?? this.language,
+        themeMode: themeMode ?? this.themeMode,
         notifyOnRestore: notifyOnRestore ?? this.notifyOnRestore,
       );
 
@@ -47,14 +55,17 @@ class AppSettings {
         'activeTemplateId': activeTemplateId,
         'language': language,
         'notifyOnRestore': notifyOnRestore,
+        'themeMode': themeMode,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
         autoRestore: j['autoRestore'] as bool? ?? true,
         startupRestore: j['startupRestore'] as bool? ?? true,
         activeTemplateId: j['activeTemplateId'] as String?,
-        language: j['language'] as String? ?? 'ko',
+        // 기존 저장값은 'ko'/'en' — 그대로 존중되고, 없으면 시스템 설정.
+        language: j['language'] as String? ?? 'system',
         notifyOnRestore: j['notifyOnRestore'] as bool? ?? true,
+        themeMode: j['themeMode'] as String? ?? 'system',
       );
 }
 

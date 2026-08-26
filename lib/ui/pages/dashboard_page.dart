@@ -13,7 +13,7 @@ class DashboardPage extends StatelessWidget {
   final AppState state;
   final void Function(String) onMessage;
 
-  String get _lang => state.settings.language;
+  String get _lang => state.displayLang;
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +82,9 @@ class DashboardPage extends StatelessWidget {
   }
 
   Widget _header(BuildContext context, ColorScheme scheme) {
+    // 좁은 창·영문 라벨에서도 버튼이 넘치지 않게 Flexible+Wrap으로 줄바꿈.
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
@@ -99,44 +101,52 @@ class DashboardPage extends StatelessWidget {
             ],
           ),
         ),
-        FilledButton.tonalIcon(
-          onPressed: () async {
-            await state.refresh();
-          },
-          icon: const Icon(Icons.refresh),
-          label: Text(tr('dash.refresh', _lang)),
-        ),
         const SizedBox(width: 8),
-        TextButton.icon(
-          onPressed: state.isDirty ? state.revertCanvas : null,
-          icon: const Icon(Icons.restart_alt_outlined),
-          label: Text(tr('dash.revert', _lang)),
-        ),
-        const SizedBox(width: 8),
-        TextButton.icon(
-          onPressed: state.canUndo
-              ? () async {
-                  final ok = await state.undoApply();
-                  onMessage(ok
-                      ? '이전 상태로 되돌렸습니다'
-                      : '${tr("msg.applyFailed", _lang)}: ${state.lastMessage ?? ""}');
-                }
-              : null,
-          icon: const Icon(Icons.undo),
-          label: Text(tr('dash.undo', _lang)),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          onPressed: (state.isDirty && !state.busy)
-              ? () async {
-                  final ok = await state.applyCanvas();
-                  onMessage(ok
-                      ? tr('msg.applied', _lang)
-                      : '${tr("msg.applyFailed", _lang)}: ${state.lastMessage ?? ""}');
-                }
-              : null,
-          icon: const Icon(Icons.check),
-          label: Text(tr('dash.apply', _lang)),
+        Flexible(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: () async {
+                  await state.refresh();
+                },
+                icon: const Icon(Icons.refresh),
+                label: Text(tr('dash.refresh', _lang)),
+              ),
+              TextButton.icon(
+                onPressed: state.isDirty ? state.revertCanvas : null,
+                icon: const Icon(Icons.restart_alt_outlined),
+                label: Text(tr('dash.revert', _lang)),
+              ),
+              TextButton.icon(
+                onPressed: state.canUndo
+                    ? () async {
+                        final ok = await state.undoApply();
+                        onMessage(ok
+                            ? '이전 상태로 되돌렸습니다'
+                            : '${tr("msg.applyFailed", _lang)}: ${state.lastMessage ?? ""}');
+                      }
+                    : null,
+                icon: const Icon(Icons.undo),
+                label: Text(tr('dash.undo', _lang)),
+              ),
+              FilledButton.icon(
+                onPressed: (state.isDirty && !state.busy)
+                    ? () async {
+                        final ok = await state.applyCanvas();
+                        onMessage(ok
+                            ? tr('msg.applied', _lang)
+                            : '${tr("msg.applyFailed", _lang)}: ${state.lastMessage ?? ""}');
+                      }
+                    : null,
+                icon: const Icon(Icons.check),
+                label: Text(tr('dash.apply', _lang)),
+              ),
+            ],
+          ),
         ),
       ],
     );

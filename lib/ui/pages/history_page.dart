@@ -13,7 +13,7 @@ class HistoryPage extends StatelessWidget {
   final AppState state;
   final void Function(String) onMessage;
 
-  String get _lang => state.settings.language;
+  String get _lang => state.displayLang;
 
   @override
   Widget build(BuildContext context) {

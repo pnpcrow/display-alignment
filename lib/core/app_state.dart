@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io' as io;
 import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/widgets.dart' hide Orientation;
 import 'package:path_provider/path_provider.dart';
 
@@ -15,6 +16,7 @@ import 'models.dart';
 import 'template_match.dart';
 import 'template_store.dart';
 import 'watchdog.dart';
+import '../ui/i18n.dart' show resolveLang;
 
 enum CanvasEditKind { none, moved, rotated, primaryChanged }
 
@@ -131,6 +133,16 @@ class AppState extends ChangeNotifier {
     if (id == null) return null;
     return templates.where((t) => t.id == id).firstOrNull;
   }
+
+  /// 표시 언어 — 'system'이면 플랫폼 로케일로 해석한 실제 언어.
+  String get displayLang => resolveLang(settings.language);
+
+  /// 테마 모드 설정값 → MaterialApp ThemeMode.
+  ThemeMode get themeMode => switch (settings.themeMode) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
 
   // ---- 열거/캔버스 ----
 

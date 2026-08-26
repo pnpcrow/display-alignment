@@ -26,7 +26,26 @@ void main() {
 
   test('설정 파일 없으면 기본값', () {
     final store = TemplateStore(tmp.path);
-    expect(store.loadSettings().autoRestore, isTrue);
+    final s = store.loadSettings();
+    expect(s.autoRestore, isTrue);
+    expect(s.language, 'system', reason: '언어 기본값은 시스템 설정');
+    expect(s.themeMode, 'system', reason: '테마 기본값은 시스템 설정');
+  });
+
+  test('테마/언어 저장 왕복 + 구버전 설정 마이그레이션', () async {
+    final store = TemplateStore(tmp.path);
+    await store
+        .saveSettings(const AppSettings(themeMode: 'dark', language: 'en'));
+    final loaded = store.loadSettings();
+    expect(loaded.themeMode, 'dark');
+    expect(loaded.language, 'en');
+
+    // 구버전 설정(language만 있고 themeMode 없음) — 기존 선택 존중.
+    File('${tmp.path}\\settings.json').writeAsStringSync(
+        '{"autoRestore":true,"language":"ko"}');
+    final migrated = store.loadSettings();
+    expect(migrated.language, 'ko', reason: '저장된 언어는 유지');
+    expect(migrated.themeMode, 'system', reason: '없는 필드는 기본값');
   });
 
   test('템플릿 저장/목록/삭제', () async {

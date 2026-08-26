@@ -21,7 +21,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    final lang = s.settings.language;
+    final lang = s.displayLang;
     final scheme = Theme.of(context).colorScheme;
 
     return ListView(
@@ -90,15 +90,44 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         const SizedBox(height: 16),
+        Text(tr('set.theme', lang),
+            style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: [
+            ButtonSegment(
+              value: 'system',
+              icon: const Icon(Icons.brightness_auto_outlined),
+              label: Text(tr('set.theme.system', lang)),
+            ),
+            ButtonSegment(
+              value: 'light',
+              icon: const Icon(Icons.light_mode_outlined),
+              label: Text(tr('set.theme.light', lang)),
+            ),
+            ButtonSegment(
+              value: 'dark',
+              icon: const Icon(Icons.dark_mode_outlined),
+              label: Text(tr('set.theme.dark', lang)),
+            ),
+          ],
+          selected: {s.settings.themeMode},
+          onSelectionChanged: (sel) => s.updateSettings(
+              s.settings.copyWith(themeMode: sel.first)),
+        ),
+        const SizedBox(height: 16),
         Text(tr('set.language', lang),
             style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'ko', label: Text('한국어')),
-            ButtonSegment(value: 'en', label: Text('English')),
+          segments: [
+            ButtonSegment(
+                value: 'system', label: Text(tr('set.lang.system', lang))),
+            const ButtonSegment(value: 'ko', label: Text('한국어')),
+            const ButtonSegment(value: 'en', label: Text('English')),
           ],
-          selected: {lang},
+          // 선택 표기는 '설정값' 기준 — system이면 system이 선택돼 보인다.
+          selected: {s.settings.language},
           onSelectionChanged: (sel) =>
               s.updateSettings(s.settings.copyWith(language: sel.first)),
         ),
