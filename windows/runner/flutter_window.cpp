@@ -51,7 +51,10 @@ bool FlutterWindow::OnCreate() {
       GetHandle(), &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    // 숨김 시작(--hidden)이면 첫 프레임 후에도 창을 띄우지 않는다.
+    if (show_on_create_) {
+      this->Show();
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is

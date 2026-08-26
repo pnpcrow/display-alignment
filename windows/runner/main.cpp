@@ -22,9 +22,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
+  // 숨김 시작 판정은 move '전'에 — set_dart_entrypoint_arguments가 벡터를
+  // 가져가므로 이후에는 비어 있다.
+  bool start_hidden = false;
+  for (const auto& arg : command_line_arguments) {
+    if (arg == "--hidden" || arg == "-hidden") {
+      start_hidden = true;
+    }
+  }
+
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
+  window.set_show_on_create(!start_hidden);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"Display Align v0.1.3", origin, size)) {

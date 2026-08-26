@@ -57,6 +57,13 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# windows_notification 플러그인이 구식 <experimental/coroutine>을 사용 —
+# 최신 MSVC의 제거 경고 static_assert를 잠재운다(플러그인 상류 수정 대신).
+if(TARGET windows_notification_plugin)
+  target_compile_definitions(windows_notification_plugin PRIVATE
+    "_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS")
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

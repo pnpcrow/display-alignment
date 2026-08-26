@@ -72,8 +72,9 @@ const _strings = <String, Map<String, String>>{
     'set.startupRestore': '앱 시작 시 즉시 복원',
     'set.startupRestoreDesc':
         '실행 시점의 배치가 활성 템플릿과 다르면 시작 직후 바로 맞춥니다 (부팅/자동시작 직후 배치가 깨진 경우).',
-    'set.notify': '자동 복원 알림',
-    'set.notifyDesc': '복원 성공/실패를 앱 내 알림으로 표시합니다.',
+    'set.notify': '복원 알림',
+    'set.notifyDesc':
+        '복원 성공/실패를 앱 내 알림으로, 창이 숨겨진 상태면 시스템 알림(미리보기 포함)으로 표시합니다.',
     'set.startup': 'Windows 시작 시 자동 실행',
     'set.startupDesc': '백그라운드에서 배치 변경을 감시합니다.',
     'set.language': '언어',
@@ -90,6 +91,10 @@ const _strings = <String, Map<String, String>>{
     'msg.restored': '템플릿이 자동 복원되었습니다',
     'msg.restoreFailed': '자동 복원 실패',
     'msg.templateSaved': '템플릿이 저장되었습니다',
+    'toast.restoredTitle': '디스플레이 정렬 — 자동 복원',
+    'toast.restoredBody': '템플릿 "{name}"이(가) 적용되었습니다',
+    'toast.failedTitle': '디스플레이 정렬 — 자동 복원 실패',
+    'toast.failedBody': '알 수 없는 오류',
     'single.instance':
         '디스플레이 정렬이 이미 실행 중입니다. 트레이 아이콘을 확인하세요.',
   },
@@ -166,7 +171,8 @@ const _strings = <String, Map<String, String>>{
     'set.startupRestoreDesc':
         'If the layout at launch differs from the active template, fix it right away (after boot or autostart).',
     'set.notify': 'Restore notifications',
-    'set.notifyDesc': 'Show in-app notifications for restore results.',
+    'set.notifyDesc':
+        'Show restore results in-app; when the window is hidden, as system notifications with a layout preview.',
     'set.startup': 'Launch at Windows startup',
     'set.startupDesc': 'Watch layout changes in the background.',
     'set.language': 'Language',
@@ -183,6 +189,10 @@ const _strings = <String, Map<String, String>>{
     'msg.restored': 'Template restored automatically',
     'msg.restoreFailed': 'Auto-restore failed',
     'msg.templateSaved': 'Template saved',
+    'toast.restoredTitle': 'Display Align — restored',
+    'toast.restoredBody': 'Template "{name}" applied',
+    'toast.failedTitle': 'Display Align — restore failed',
+    'toast.failedBody': 'Unknown error',
     'single.instance':
         'Display Align is already running. Check the tray icon.',
   },

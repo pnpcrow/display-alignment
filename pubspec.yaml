@@ -42,6 +42,7 @@ dependencies:
   path_provider: ^2.1.6
   win32_registry: ^2.1.0
   flutter_alone: ^4.1.0
+  windows_notification: ^1.3.0
 
 dev_dependencies:
   flutter_test:

@@ -10,9 +10,10 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app.dart';
 import 'core/app_state.dart';
+import 'core/restore_notifier.dart';
 import 'core/tray_controller.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // 싱글 인스턴스 — 네임드 뮤텍스. 중복 실행 시 기존 인스턴스 활성화 후 종료.
@@ -30,14 +31,17 @@ Future<void> main() async {
   }
 
   await windowManager.ensureInitialized();
+  // 자동 시작(--hidden)이면 트레이 상주로 시작한다(러너가 창을 숨긴다).
   LaunchAtStartup.instance.setup(
     appName: 'DisplayAlign',
     appPath: Platform.resolvedExecutable,
+    args: const ['--hidden'],
   );
 
   final state = await AppState.create();
   final tray = AppTrayController(state);
   await tray.init();
+  RestoreNotifier(state).init();
 
   runApp(DisplayAlignApp(state: state));
 }
