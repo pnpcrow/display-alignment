@@ -23,6 +23,12 @@ DefaultDirName={localappdata}\Programs\{#MyAppName}
 ; 사용자별 설치 — UAC 없이 설치/제거.
 PrivilegesRequired=lowest
 WizardStyle=modern
+; 바로가기는 시작 메뉴 Programs 루트에 만든다({autoprograms}) — 하위 폴더를
+; 쓰지 않으므로 그룹 페이지를 표시하지 않는다. DefaultGroupName을 지정하지
+; 않으면 그 페이지의 기본값이 문자 그대로 "(Default)"가 되어, 사용자가 그대로
+; 진행 시 "(Default)" 이름의 시작 메뉴 폴더가 만들어질 수 있다(지정 필수).
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
 ; 설치 중 언어 선택 대화상자(시스템 로케일이 기본 선택).
 ShowLanguageDialog=yes
 SetupIconFile=..\windows\runner\resources\app_icon.ico
