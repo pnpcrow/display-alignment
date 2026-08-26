@@ -54,6 +54,22 @@ flutter test                    # 단위 테스트 (스냅/매칭/EDID/저장소
 dart run tool/probe_displays.dart   # 개발용 Win32 열거 프로브
 ```
 
+### 인스톨러
+
+Inno Setup 6 기반(`installer/display-align.iss`). 사용자별 설치 —
+`%LOCALAPPDATA%\Programs\Display Align`에 들어가 **관리자 권한(UAC)이 필요 없고**,
+설치 마법사는 **한국어/영어**를 지원한다(시스템 로케일이 기본 선택). 앱이 실행 중이면
+네임드 뮤텍스로 감지해 닫기를 안내하고, 설치 후 바로 실행/바탕 화면 바로 가기를
+옵션으로 제공한다.
+
+```
+winget install JRSoftware.InnoSetup   # 최초 1회 (인스톨러 빌드 도구)
+flutter build windows --release
+powershell -File tool/make_installer.ps1   # build\installer\DisplayAlign-<버전>.exe
+```
+
+버전은 `pubspec.yaml`의 `version`을 따른다.
+
 ## 문서
 
 | 문서 | 내용 |
