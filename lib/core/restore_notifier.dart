@@ -28,6 +28,10 @@ class RestoreNotifier {
   WindowsNotification? _plugin;
 
   /// 토스트 발신자가 될 AppUserModelID — 비패키지 앱 식별자.
+  /// 앱 이름("Display Align") 표기는 러너가 시작 메뉴 바로가기에 이
+  /// AUMID를 등록해 준다(windows/runner/app_shortcut.cpp).
+  /// ⚠ 추후 MSIX 등 정식 패키지 전환 시 이 값과 바로가기 등록을 함께
+  /// 바꿔야 한다 (docs/04-architecture §13).
   static const _aumid = 'dev.displayalign.DisplayAlign';
 
   void init() {

@@ -240,3 +240,19 @@ Dart `events.dart`가 MethodChannel 리스너로 수신해 Watchdog에 공급. �
 - **내구성**: append는 동기 I/O(짧은 한 줄) — fake-async 위젯 테스트에서도
   교착하지 않는다. 손상 라인은 로드 시 건너뛴다. 2000항목 초과 시 오래된
   항목을 잘라 원자적 재작성. UI(기록 탭)는 최신순 표시 + 전체 삭제 지원.
+
+## 13. 알림(토스트) — AUMID와 시작 메뉴 바로가기
+
+창이 숨겨진(트레이 상주) 상태에서 자동 복원이 일어나면 Windows 토스트로
+알림다(windows_notification 패키지, 템플릿 + 미리보기 이미지 첨부).
+
+- **AUMID**: `dev.displayalign.DisplayAlign` (lib/core/restore_notifier.dart).
+  비패키지(win32) 앱은 알림 상단의 앱 이름을 표시하려면 이 AUMID 속성이
+  설정된 **시작 메뉴 바로가기**가 필요하다 — 러너가 매 실행 시 갱신한다
+  (windows/runner/app_shortcut.cpp → `%APPDATA%\Microsoft\Windows\Start
+  Menu\Programs\Display Align.lnk`). 바로가기가 없으면 원시 AUMID 문자열이
+  그대로 앱 이름으로 표시된다.
+- **⚠ 추후 정식 패키지(MSIX 등) 전환 시**: AUMID는 패키지 아이덴티티로
+  대체되므로 ① restore_notifier.dart의 `_aumid`/`applicationId`(패키지
+  모드에서는 null) ② app_shortcut.cpp의 바로가기 등록 제거 — 두 곳을 함께
+  정리해야 한다. 전환 예정이므로 여기에 기록해 둔다.

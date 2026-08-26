@@ -2,6 +2,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include "app_shortcut.h"
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -16,6 +17,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+  // 토스트 알림이 앱 이름으로 표시되도록 시작 메뉴 바로가기에 AUMID를
+  // 등록한다(비패키지 앱 규칙). 실패해도 실행은 계속.
+  EnsureToastShortcut();
 
   flutter::DartProject project(L"data");
 

@@ -7,6 +7,7 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "app_shortcut.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "utils.cpp"
@@ -37,6 +38,8 @@ target_compile_options(${BINARY_NAME} PRIVATE "/utf-8")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+# 토스트 AUMID 시작 메뉴 바로가기(app_shortcut.cpp)용.
+target_link_libraries(${BINARY_NAME} PRIVATE "propsys.lib" "shell32.lib" "ole32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
