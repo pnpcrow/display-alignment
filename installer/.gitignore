@@ -1,0 +1,6 @@
+.rs-installer/
+dist/
+payload/
+*.pfx
+*.key
+*.pem

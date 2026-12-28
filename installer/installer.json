@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "package_format": "exe",
+  "scope": "user",
+  "msi_ignore_script": false,
+  "services": [],
+  "drivers": [],
+  "settings": {
+    "files": []
+  },
+  "autoupdate": {
+    "executable": "display_alignment.exe",
+    "args": [],
+    "notice": "",
+    "timeout_secs": 15,
+    "force_close": false
+  },
+  "wizard_language": "ko",
+  "localization": {
+    "auto_detect": true,
+    "show_selector": true,
+    "translations": {
+      "en": {
+        "name": "English",
+        "base": "en",
+        "strings": {
+          "app.description": "Save monitor layout templates and automatically restore alignment after hot-plug, sleep, or reboot.",
+          "module.core.description": "Executable and runtime files for monitor layout editing and auto-restore",
+          "module.core.name": "Display Align core application",
+          "step.directory.body": "Select the folder where {name} will be installed.",
+          "step.directory.title": "Choose install location",
+          "step.finish.body": "{name} {version} has been installed.\n{directory}",
+          "step.finish.next": "Close",
+          "step.finish.title": "Installation complete",
+          "step.install.body": "Preparing application files.",
+          "step.install.title": "Installing {name}",
+          "step.review.body": "Review the installation location and configuration before starting.",
+          "step.review.next": "Install",
+          "step.review.title": "Ready to install",
+          "step.welcome.body": "{description}\n\nClick Next to continue.",
+          "step.welcome.title": "Welcome to {name} Setup"
+        }
+      }
+    }
+  },
+  "app": {
+    "id": "dev.displayalign.DisplayAlign",
+    "name": "Display Align",
+    "version": "0.2.0",
+    "publisher": "Display Align",
+    "description": "모니터 배치 템플릿을 저장하고 연결, 슬립 복귀, 재부팅 시 자동으로 정렬을 복원합니다.",
+    "install_dir": "Display Align"
+  },
+  "icon": "assets/app_icon.ico",
+  "theme": {
+    "accent": "#0061A4",
+    "background": "#F8FAFD",
+    "foreground": "#101C2B",
+    "sidebar": "#0F2942",
+    "welcome_art": "package",
+    "chromeless": false,
+    "resizable": true,
+    "backdrop": "none",
+    "background_image": "",
+    "image_fit": "contain",
+    "image_position": "auto",
+    "content_position": "right",
+    "layout": "sidebar",
+    "radius": 10,
+    "font": "Malgun Gothic"
+  },
+  "steps": [
+    {
+      "kind": "welcome",
+      "title": "{name} 설치를 시작합니다",
+      "body": "{description}\n\n계속하려면 다음을 눌러 주세요.",
+      "next": ""
+    },
+    {
+      "kind": "directory",
+      "title": "설치 위치 선택",
+      "body": "{name}을 설치할 폴더를 선택하세요.",
+      "next": ""
+    },
+    {
+      "kind": "review",
+      "title": "설치 준비 완료",
+      "body": "설치 위치와 구성 정보를 확인한 뒤 설치를 시작하세요.",
+      "next": "설치"
+    },
+    {
+      "kind": "install",
+      "title": "{name} 설치 중",
+      "body": "필요한 파일을 준비하고 있습니다.",
+      "next": ""
+    },
+    {
+      "kind": "finish",
+      "title": "설치가 완료되었습니다",
+      "body": "{name} {version}을 설치했습니다.\n{directory}",
+      "next": "닫기"
+    }
+  ],
+  "modules": [
+    {
+      "id": "core",
+      "name": "Display Align 기본 프로그램",
+      "description": "모니터 배치 편집 및 자동 복원 실행 파일과 런타임",
+      "required": true,
+      "selected": true,
+      "depends": [],
+      "target": "",
+      "kind": "local",
+      "path": "payload"
+    }
+  ],
+  "script": "hooks.js",
+  "shortcuts": [
+    {
+      "name": "Display Align",
+      "path": "display_alignment.exe",
+      "location": "start_menu"
+    },
+    {
+      "name": "Display Align",
+      "path": "display_alignment.exe",
+      "location": "desktop"
+    }
+  ],
+  "registry": [],
+  "migrations": [
+    {
+      "key": "{9F6C2A81-4B3E-4D57-9A2C-1E8B7D60C5F4}_is1",
+      "display_name": "Display Align 버전 0.1.3",
+      "publisher": "Display Align",
+      "version": "0.1.3",
+      "strategy": "uninstall",
+      "executable": "unins000.exe",
+      "sha256": "23ea36e19b16dd97532ad41a1dd721caade84671c2c5fb1c3ae07c202e0afc95",
+      "args": [
+        "/SILENT",
+        "/NORESTART"
+      ],
+      "files": []
+    }
+  ],
+  "register_uninstaller": true,
+  "requirements": {
+    "min_free_mb": 0,
+    "tools": []
+  }
+}

@@ -38,6 +38,8 @@ Windows 11 이상에서 모니터 배치(위치·회전·해상도·주 모니�
 - **상주** — 트레이 아이콘(열기/즉시 복원/자동 복원 토글/종료), 창 닫기=트레이 숨김,
   싱글 인스턴스(네임드 뮤텍스), 시작 프로그램 등록(옵션).
 - **되돌리기** — 적용 직전 상태 스냅샷으로 1단계 실행 취소.
+- **창 크기 프리셋 오버레이(안 A)** — 활성 창 타이틀바 보조 버튼(`[◫]`, 최소화 버튼 왼쪽) 및 전역 단축키(`Win+Alt+S`), 미니 모니터 비율 미리보기 플라이아웃, DWM 외곽선 기준 리사이즈 및 모니터 작업 영역 내 위치 유지.
+- **실시간 자석 창 스냅(S2)** — 창 드래그 중 주변 창 외곽선 및 모니터 작업 영역 경계에 실시간 자석 흡착(시안 가이드라인 표시, `Alt` 홀드 시 일시 해제, 제외 앱 지정).
 
 ## 요구 사항
 
@@ -56,19 +58,29 @@ dart run tool/probe_displays.dart   # 개발용 Win32 열거 프로브
 
 ### 인스톨러
 
-Inno Setup 6 기반(`installer/display-align.iss`). 사용자별 설치 —
-`%LOCALAPPDATA%\Programs\Display Align`에 들어가 **관리자 권한(UAC)이 필요 없고**,
-설치 마법사는 **한국어/영어**를 지원한다(시스템 로케일이 기본 선택). 앱이 실행 중이면
-네임드 뮤텍스로 감지해 닫기를 안내하고, 설치 후 바로 실행/바탕 화면 바로 가기를
-옵션으로 제공한다.
+**RS Installer Studio 0.13.0+**(`installer/installer.json`, `installer/hooks.js`) 기반.
+사용자별 설치 — `%LOCALAPPDATA%\Programs\Display Align`에 들어가 **관리자 권한(UAC)이 필요 없고**,
+설치 마법사는 **한국어/영어**를 지원한다(Windows 표시 언어 자동 감지 + 첫 화면 드롭다운 전환).
+한 번의 빌드로 서명된 **EXE와 MSI를 함께** 생성하며, 업데이트/재설치/복구/롤백 및
+`--autoupdate` 시 실행 중인 앱에 `WM_CLOSE`로 정상 종료를 요청한 뒤 교체·재실행한다.
+설치 완료 화면에서 **바탕화면 아이콘**과 **시스템 시작 시 자동 실행(`--hidden`)** 옵션을 제공한다.
 
 ```
-winget install JRSoftware.InnoSetup   # 최초 1회 (인스톨러 빌드 도구)
 flutter build windows --release
-powershell -File tool/make_installer.ps1   # build\installer\DisplayAlign-<버전>.exe
+powershell -ExecutionPolicy Bypass -File tool/make_installer.ps1            # build\installer\DisplayAlign-Setup-<버전>.exe + .msi
+powershell -ExecutionPolicy Bypass -File tool/make_installer.ps1 -ExeOnly   # EXE만 빌드
 ```
 
-버전은 `pubspec.yaml`의 `version`을 따른다.
+- 버전은 `pubspec.yaml`의 `version`(`x.y.z`, `+build` 제외)을 따른다.
+- 로컬 개발 서명 키(`installer/.rs-installer/signing.pfx.dpapi`)는 **Git에 커밋하지 않되 로컬에 유지**해야
+  이후 버전 업데이트 시 동일 게시자 서명으로 인식된다. 정식 배포 시에는 `RSI_SIGN_THUMBPRINT`,
+  `RSI_TIMESTAMP_URL` 환경 변수를 설정한다.
+- **기존 Inno Setup 자동 전환(`migrations`)**: RS Installer 0.13.0의 선언형 `migrations` 규칙으로
+  기존 `{9F6C2A81-4B3E-4D57-9A2C-1E8B7D60C5F4}_is1` 설치(`Display Align 버전 0.1.3`)를 자동 탐지한다.
+  새 `DisplayAlign-Setup-<버전>.exe` 또는 `.msi`를 실행하면 전환 동의 화면이 표시되며,
+  등록된 `unins000.exe`를 `/SILENT /NORESTART`로 정리한 뒤 RS Installer 관리 체제로 인수한다
+  (`%APPDATA%`의 템플릿·설정·로그는 유지됨). 구버전(2026-08 빌드)이 트레이에서 실행 중이면
+  전환 진행 전에 트레이에서 먼저 종료해 두는 것이 깔끔하다.
 
 ## 문서
 
