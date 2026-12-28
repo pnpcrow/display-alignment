@@ -16,6 +16,8 @@ import 'models.dart';
 import 'template_match.dart';
 import 'template_store.dart';
 import 'watchdog.dart';
+import 'window_tools_channel.dart';
+import 'window_tools_models.dart';
 import '../ui/i18n.dart' show resolveLang;
 
 enum CanvasEditKind { none, moved, rotated, primaryChanged }
@@ -30,6 +32,7 @@ class AppState extends ChangeNotifier {
   static AppState? _instance;
 
   late final Watchdog watchdog;
+  late final WindowToolsBridge windowToolsBridge;
   late AppSettings settings;
   List<LayoutTemplate> templates = [];
   List<MonitorInfo> monitors = [];
@@ -125,7 +128,26 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     });
     await refresh(silent: true);
-    if (startWatchdog) watchdog.start();
+    windowToolsBridge = WindowToolsBridge(
+      onSaveCurrentWindowPreset: (w, h, title) async {
+        await addWindowPreset(
+          width: w,
+          height: h,
+          label: title.trim().isEmpty ? '$w×$h' : _truncateLabel(title),
+        );
+      },
+    );
+    if (startWatchdog) {
+      windowToolsBridge.bind();
+      watchdog.start();
+      unawaited(syncWindowToolsToNative());
+    }
+  }
+
+  static String _truncateLabel(String s) {
+    final trimmed = s.trim();
+    if (trimmed.length <= 18) return trimmed;
+    return trimmed.substring(0, 18);
   }
 
   LayoutTemplate? get activeTemplate {
@@ -493,9 +515,60 @@ class AppState extends ChangeNotifier {
 
   Future<void> updateSettings(AppSettings next) async {
     settings = next;
-    await store.saveSettings(next);
+    // UI는 설정 변경 즉시 갱신하고, 파일 쓰기/네이티브 동기화는 완료 시 재확인.
     notifyListeners();
+    await store.saveSettings(next);
+    await syncWindowToolsToNative();
   }
+
+  // ---- 창 도구 (프리셋 오버레이 + 실시간 자석 창 스냅 S2) ----
+
+  bool get _resolvedIsDark => switch (settings.themeMode) {
+        'dark' => true,
+        'light' => false,
+        _ =>
+          WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+              ui.Brightness.dark,
+      };
+
+  Future<void> syncWindowToolsToNative() => windowToolsBridge.syncConfig(
+        settings: settings.windowTools,
+        lang: displayLang,
+        isDark: _resolvedIsDark,
+      );
+
+  Future<void> updateWindowTools(WindowToolsSettings next) =>
+      updateSettings(settings.copyWith(windowTools: next));
+
+  Future<void> addWindowPreset({
+    required int width,
+    required int height,
+    String label = '',
+  }) async {
+    final w = width.clamp(200, 16384);
+    final h = height.clamp(200, 16384);
+    final cleanLabel = label.trim().isEmpty ? '${w}x$h' : label.trim();
+    final id = 'p_${DateTime.now().microsecondsSinceEpoch}';
+    final nextPresets = [
+      ...settings.windowTools.presets,
+      WindowSizePreset(id: id, label: cleanLabel, width: w, height: h),
+    ];
+    await updateWindowTools(
+        settings.windowTools.copyWith(presets: nextPresets));
+  }
+
+  Future<bool> addPresetFromActiveWindow() async {
+    final info = await windowToolsBridge.captureLastActiveWindow();
+    if (info == null) return false;
+    final label = info.exeName.isNotEmpty
+        ? info.exeName.replaceAll(RegExp(r'\.exe$', caseSensitive: false), '')
+        : (info.title.isNotEmpty ? _truncateLabel(info.title) : '${info.width}x${info.height}');
+    await addWindowPreset(width: info.width, height: info.height, label: label);
+    return true;
+  }
+
+  Future<List<String>> fetchRunningExecutables() =>
+      windowToolsBridge.listRunningExecutables();
 
   bool get anyUnreliableIdentity =>
       monitors.any((m) => !m.identity.reliable);
@@ -512,6 +585,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    windowToolsBridge.dispose();
     watchdog.dispose();
     backend.dispose();
     wallpaperPreview?.dispose();

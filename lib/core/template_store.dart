@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'models.dart';
+import 'window_tools_models.dart';
 
 class AppSettings {
   const AppSettings({
@@ -14,6 +15,7 @@ class AppSettings {
     this.language = 'system',
     this.notifyOnRestore = true,
     this.themeMode = 'system',
+    this.windowTools = const WindowToolsSettings(),
   });
 
   final bool autoRestore;
@@ -29,6 +31,9 @@ class AppSettings {
   /// 테마 — 'system' | 'light' | 'dark'.
   final String themeMode;
 
+  /// 창 크기 프리셋 오버레이 및 실시간 자석 창 스냅 설정.
+  final WindowToolsSettings windowTools;
+
   AppSettings copyWith({
     bool? autoRestore,
     bool? startupRestore,
@@ -37,6 +42,7 @@ class AppSettings {
     String? language,
     String? themeMode,
     bool? notifyOnRestore,
+    WindowToolsSettings? windowTools,
   }) =>
       AppSettings(
         autoRestore: autoRestore ?? this.autoRestore,
@@ -47,6 +53,7 @@ class AppSettings {
         language: language ?? this.language,
         themeMode: themeMode ?? this.themeMode,
         notifyOnRestore: notifyOnRestore ?? this.notifyOnRestore,
+        windowTools: windowTools ?? this.windowTools,
       );
 
   Map<String, dynamic> toJson() => {
@@ -56,6 +63,7 @@ class AppSettings {
         'language': language,
         'notifyOnRestore': notifyOnRestore,
         'themeMode': themeMode,
+        'windowTools': windowTools.toJson(),
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -66,6 +74,10 @@ class AppSettings {
         language: j['language'] as String? ?? 'system',
         notifyOnRestore: j['notifyOnRestore'] as bool? ?? true,
         themeMode: j['themeMode'] as String? ?? 'system',
+        windowTools: j['windowTools'] is Map<String, dynamic>
+            ? WindowToolsSettings.fromJson(
+                j['windowTools'] as Map<String, dynamic>)
+            : const WindowToolsSettings(),
       );
 }
 

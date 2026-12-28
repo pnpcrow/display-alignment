@@ -9,6 +9,7 @@ import 'ui/pages/dashboard_page.dart';
 import 'ui/pages/history_page.dart';
 import 'ui/pages/settings_page.dart';
 import 'ui/pages/templates_page.dart';
+import 'ui/pages/window_tools_page.dart';
 
 class DisplayAlignApp extends StatefulWidget {
   const DisplayAlignApp({super.key, required this.state});
@@ -81,7 +82,8 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
             final page = switch (_navIndex) {
               0 => DashboardPage(state: state, onMessage: _showMessage),
               1 => TemplatesPage(state: state, onMessage: _showMessage),
-              2 => HistoryPage(state: state, onMessage: _showMessage),
+              2 => WindowToolsPage(state: state, onMessage: _showMessage),
+              3 => HistoryPage(state: state, onMessage: _showMessage),
               _ => SettingsPage(state: state, onMessage: _showMessage),
             };
             return Row(
@@ -100,6 +102,11 @@ class _DisplayAlignAppState extends State<DisplayAlignApp> {
                       icon: const Icon(Icons.playlist_add_check_outlined),
                       selectedIcon: const Icon(Icons.playlist_add_check),
                       label: Text(tr('nav.templates', lang)),
+                    ),
+                    NavigationRailDestination(
+                      icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                      selectedIcon: const Icon(Icons.auto_awesome_mosaic),
+                      label: Text(tr('nav.windowTools', lang)),
                     ),
                     NavigationRailDestination(
                       icon: const Icon(Icons.history_outlined),
