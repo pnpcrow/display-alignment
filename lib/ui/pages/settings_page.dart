@@ -136,7 +136,7 @@ class _SettingsPageState extends State<SettingsPage> {
           onPressed: () => showAboutDialog(
             context: context,
             applicationName: tr('app.title', lang),
-            applicationVersion: '0.2.1',
+            applicationVersion: '0.2.2',
             applicationIcon: Icon(Icons.grid_view_rounded,
                 color: scheme.primary, size: 32),
             children: [Text(tr('set.aboutBody', lang))],

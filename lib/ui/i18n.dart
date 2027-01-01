@@ -97,7 +97,7 @@ const _strings = <String, Map<String, String>>{
     'set.restoreNow': '활성 템플릿 즉시 복원',
     'set.about': '정보',
     'set.aboutBody':
-        '디스플레이 정렬 v0.2.1\n모니터 배치 템플릿 저장 · 자동 복원(실행 중/시작 시) · 창 크기 프리셋 · 자석 정렬\nWindows 11 이상',
+        '디스플레이 정렬 v0.2.2\n모니터 배치 템플릿 저장 · 자동 복원(실행 중/시작 시) · 창 크기 프리셋 · 자석 정렬\nWindows 11 이상',
     'tray.open': '열기',
     'tray.restore': '템플릿 즉시 복원',
     'tray.autoRestore': '자동 복원',
@@ -268,7 +268,7 @@ const _strings = <String, Map<String, String>>{
     'set.restoreNow': 'Restore active template now',
     'set.about': 'About',
     'set.aboutBody':
-        'Display Align v0.2.1\nLayout templates · auto-restore · window size presets · magnetic snapping\nWindows 11 or later',
+        'Display Align v0.2.2\nLayout templates · auto-restore · window size presets · magnetic snapping\nWindows 11 or later',
     'tray.open': 'Open',
     'tray.restore': 'Restore template now',
     'tray.autoRestore': 'Auto-restore',

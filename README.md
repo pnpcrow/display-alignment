@@ -58,7 +58,7 @@ dart run tool/probe_displays.dart   # 개발용 Win32 열거 프로브
 
 ### 인스톨러
 
-**RS Installer Studio 0.13.0+**(`installer/installer.json`, `installer/hooks.js`) 기반.
+**RS Installer Studio 0.13.1+**(`installer/installer.json`, `installer/hooks.js`) 기반.
 사용자별 설치 — `%LOCALAPPDATA%\Programs\Display Align`에 들어가 **관리자 권한(UAC)이 필요 없고**,
 설치 마법사는 **한국어/영어**를 지원한다(Windows 표시 언어 자동 감지 + 첫 화면 드롭다운 전환).
 한 번의 빌드로 서명된 **EXE와 MSI를 함께** 생성하며, 업데이트/재설치/복구/롤백 및
