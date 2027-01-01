@@ -35,6 +35,18 @@ class WindowToolsBridge {
     });
   }
 
+  static Map<String, dynamic> buildNativeSyncPayload({
+    required WindowToolsSettings settings,
+    required String lang,
+    required bool isDark,
+  }) =>
+      {
+        ...settings.toJson(),
+        'presets': settings.effectivePresets.map((p) => p.toJson()).toList(),
+        'lang': lang,
+        'isDark': isDark,
+      };
+
   Future<void> syncConfig({
     required WindowToolsSettings settings,
     required String lang,
@@ -42,11 +54,14 @@ class WindowToolsBridge {
   }) async {
     if (!_bound) return;
     try {
-      await _channel.invokeMethod<void>('syncConfig', {
-        ...settings.toJson(),
-        'lang': lang,
-        'isDark': isDark,
-      });
+      await _channel.invokeMethod<void>(
+        'syncConfig',
+        buildNativeSyncPayload(
+          settings: settings,
+          lang: lang,
+          isDark: isDark,
+        ),
+      );
     } on MissingPluginException {
       // 단위/위젯 테스트 환경 등 네이티브 채널 미등록 시 무시.
     } on PlatformException {

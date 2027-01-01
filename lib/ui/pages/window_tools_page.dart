@@ -133,8 +133,9 @@ class WindowToolsPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            for (var i = 0; i < _wt.presets.length; i++)
-              _presetTile(context, scheme, _wt.presets[i], i),
+            _buildSortToolbar(context, scheme),
+            const SizedBox(height: 8),
+            _buildPresetList(context, scheme),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -170,14 +171,126 @@ class WindowToolsPage extends StatelessWidget {
     );
   }
 
+  Widget _buildSortToolbar(BuildContext context, ColorScheme scheme) {
+    final isCustom = _wt.presetSortMode == PresetSortMode.custom;
+    return Row(
+      children: [
+        Icon(Icons.swap_vert, size: 16, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 6),
+        Text(
+          tr('wt.sortLabel', _lang),
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.65),
+            ),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<PresetSortMode>(
+              key: const Key('dropdown_preset_sort'),
+              value: _wt.presetSortMode,
+              isDense: true,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+              items: [
+                for (final mode in PresetSortMode.values)
+                  DropdownMenuItem<PresetSortMode>(
+                    value: mode,
+                    child: Text(tr('wt.sort.${mode.name}', _lang)),
+                  ),
+              ],
+              onChanged: (mode) {
+                if (mode == null || mode == _wt.presetSortMode) return;
+                state.updateWindowTools(_wt.copyWith(presetSortMode: mode));
+              },
+            ),
+          ),
+        ),
+        if (isCustom) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              tr('wt.reorderHint', _lang),
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildPresetList(BuildContext context, ColorScheme scheme) {
+    final displayPresets = _wt.effectivePresets;
+    final isCustom = _wt.presetSortMode == PresetSortMode.custom;
+    if (!isCustom) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < displayPresets.length; i++)
+            _presetTile(
+              context,
+              scheme,
+              displayPresets[i],
+              i,
+              totalCount: displayPresets.length,
+              isCustomOrder: false,
+            ),
+        ],
+      );
+    }
+
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: displayPresets.length,
+      proxyDecorator: (child, index, animation) =>
+          Material(color: Colors.transparent, child: child),
+      onReorderItem: (oldIndex, newIndex) {
+        state.updateWindowTools(
+          _wt.copyWith(
+            presets: moveWindowPreset(_wt.presets, oldIndex, newIndex),
+          ),
+        );
+      },
+      itemBuilder: (context, index) => _presetTile(
+        context,
+        scheme,
+        displayPresets[index],
+        index,
+        totalCount: displayPresets.length,
+        isCustomOrder: true,
+      ),
+    );
+  }
+
   Widget _presetTile(
     BuildContext context,
     ColorScheme scheme,
     WindowSizePreset preset,
-    int index,
-  ) {
+    int index, {
+    required int totalCount,
+    required bool isCustomOrder,
+  }) {
     final isTall = preset.height > preset.width;
     return Container(
+      key: ValueKey('preset_${preset.id}'),
       margin: const EdgeInsets.only(bottom: 7),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
@@ -187,6 +300,21 @@ class WindowToolsPage extends StatelessWidget {
       ),
       child: Row(
         children: [
+          if (isCustomOrder)
+            ReorderableDragStartListener(
+              index: index,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Icon(
+                    Icons.drag_indicator,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
           SizedBox(
             width: 34,
             height: 26,
@@ -236,18 +364,61 @@ class WindowToolsPage extends StatelessWidget {
               ],
             ),
           ),
+          if (isCustomOrder) ...[
+            IconButton(
+              key: Key('btn_preset_up_${preset.id}'),
+              tooltip: tr('wt.moveUp', _lang),
+              icon: const Icon(Icons.keyboard_arrow_up, size: 18),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              padding: EdgeInsets.zero,
+              onPressed: index <= 0
+                  ? null
+                  : () => state.updateWindowTools(
+                        _wt.copyWith(
+                          presets:
+                              moveWindowPreset(_wt.presets, index, index - 1),
+                        ),
+                      ),
+            ),
+            IconButton(
+              key: Key('btn_preset_down_${preset.id}'),
+              tooltip: tr('wt.moveDown', _lang),
+              icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              padding: EdgeInsets.zero,
+              onPressed: index >= totalCount - 1
+                  ? null
+                  : () => state.updateWindowTools(
+                        _wt.copyWith(
+                          presets:
+                              moveWindowPreset(_wt.presets, index, index + 1),
+                        ),
+                      ),
+            ),
+          ],
           IconButton(
+            key: Key('btn_preset_edit_${preset.id}'),
             tooltip: tr('wt.editPreset', _lang),
             icon: const Icon(Icons.edit_outlined, size: 18),
-            onPressed: () => _showPresetDialog(context, existing: preset, index: index),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            onPressed: () => _showPresetDialog(context, existing: preset),
           ),
           IconButton(
+            key: Key('btn_preset_delete_${preset.id}'),
             tooltip: tr('wt.deletePreset', _lang),
             icon: const Icon(Icons.delete_outline, size: 18),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
             onPressed: _wt.presets.length <= 1
                 ? null
                 : () {
-                    final next = [..._wt.presets]..removeAt(index);
+                    final next =
+                        _wt.presets.where((p) => p.id != preset.id).toList();
                     state.updateWindowTools(_wt.copyWith(presets: next));
                   },
           ),
@@ -520,115 +691,23 @@ class WindowToolsPage extends StatelessWidget {
   Future<void> _showPresetDialog(
     BuildContext context, {
     WindowSizePreset? existing,
-    int? index,
   }) async {
-    final wCtrl = TextEditingController(
-      text: existing != null ? existing.width.toString() : '1440',
-    );
-    final hCtrl = TextEditingController(
-      text: existing != null ? existing.height.toString() : '900',
-    );
-    final labelCtrl = TextEditingController(text: existing?.label ?? '');
-    String? errorText;
-
     final saved = await showDialog<WindowSizePreset>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(
-            existing == null
-                ? tr('wt.addPreset', _lang)
-                : tr('wt.editPreset', _lang),
-          ),
-          content: SizedBox(
-            width: 320,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const Key('field_preset_width'),
-                        controller: wCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: tr('wt.width', _lang),
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Text('×'),
-                    ),
-                    Expanded(
-                      child: TextField(
-                        key: const Key('field_preset_height'),
-                        controller: hCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: tr('wt.height', _lang),
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('field_preset_label'),
-                  controller: labelCtrl,
-                  decoration: InputDecoration(
-                    labelText: tr('wt.label', _lang),
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                if (errorText != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    errorText!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(ctx).colorScheme.error,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('tpl.cancel', _lang)),
-            ),
-            FilledButton(
-              key: const Key('btn_save_preset_dialog'),
-              onPressed: () {
-                final w = int.tryParse(wCtrl.text.trim());
-                final h = int.tryParse(hCtrl.text.trim());
-                if (w == null || h == null || w < 200 || w > 16384 || h < 200 || h > 16384) {
-                  setState(() => errorText = tr('wt.invalidSize', _lang));
-                  return;
-                }
-                final preset = WindowSizePreset(
-                  id: existing?.id ?? 'p_${DateTime.now().microsecondsSinceEpoch}',
-                  label: labelCtrl.text.trim(),
-                  width: w,
-                  height: h,
-                );
-                Navigator.pop(ctx, preset);
-              },
-              child: Text(tr('tpl.saveOk', _lang)),
-            ),
-          ],
-        ),
+      builder: (_) => _PresetEditorDialog(
+        lang: _lang,
+        existing: existing,
       ),
     );
     if (saved == null) return;
     final next = [..._wt.presets];
-    if (index != null && index >= 0 && index < next.length) {
-      next[index] = saved;
+    if (existing != null) {
+      final idx = next.indexWhere((p) => p.id == existing.id);
+      if (idx >= 0) {
+        next[idx] = saved;
+      } else {
+        next.add(saved);
+      }
     } else {
       next.add(saved);
     }
@@ -701,6 +780,411 @@ class WindowToolsPage extends StatelessWidget {
     if (_wt.excludedExecutables.any((e) => e.toLowerCase() == lower)) return;
     await state.updateWindowTools(
       _wt.copyWith(excludedExecutables: [..._wt.excludedExecutables, chosen]),
+    );
+  }
+}
+
+enum _PresetAxis { width, height }
+
+class _PresetEditorDialog extends StatefulWidget {
+  const _PresetEditorDialog({
+    required this.lang,
+    this.existing,
+  });
+
+  final String lang;
+  final WindowSizePreset? existing;
+
+  @override
+  State<_PresetEditorDialog> createState() => _PresetEditorDialogState();
+}
+
+class _PresetEditorDialogState extends State<_PresetEditorDialog> {
+  late final TextEditingController _wCtrl;
+  late final TextEditingController _hCtrl;
+  late final TextEditingController _labelCtrl;
+  late final TextEditingController _ratioWCtrl;
+  late final TextEditingController _ratioHCtrl;
+
+  String _ratioId = 'none';
+  _PresetAxis? _driverAxis;
+  bool _syncing = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    _wCtrl = TextEditingController(
+      text: existing != null ? existing.width.toString() : '',
+    );
+    _hCtrl = TextEditingController(
+      text: existing != null ? existing.height.toString() : '',
+    );
+    _labelCtrl = TextEditingController(text: existing?.label ?? '');
+    _ratioWCtrl = TextEditingController();
+    _ratioHCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _wCtrl.dispose();
+    _hCtrl.dispose();
+    _labelCtrl.dispose();
+    _ratioWCtrl.dispose();
+    _ratioHCtrl.dispose();
+    super.dispose();
+  }
+
+  (double, double)? _activeRatio() {
+    if (_ratioId == 'none') return null;
+    if (_ratioId == 'custom') {
+      final rw = double.tryParse(_ratioWCtrl.text.trim());
+      final rh = double.tryParse(_ratioHCtrl.text.trim());
+      if (rw == null ||
+          rh == null ||
+          rw <= 0 ||
+          rh <= 0 ||
+          !rw.isFinite ||
+          !rh.isFinite) {
+        return null;
+      }
+      return (rw, rh);
+    }
+    for (final opt in kPresetAspectRatioOptions) {
+      if (opt.id == _ratioId && opt.ratioW != null && opt.ratioH != null) {
+        return (opt.ratioW!, opt.ratioH!);
+      }
+    }
+    return null;
+  }
+
+  void _setControllerText(TextEditingController ctrl, String value) {
+    _syncing = true;
+    try {
+      ctrl.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  void _onWidthChanged(String raw) {
+    if (_syncing) return;
+    _driverAxis = _PresetAxis.width;
+    if (_errorText != null) setState(() => _errorText = null);
+    final ratio = _activeRatio();
+    if (ratio == null) return;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      _setControllerText(_hCtrl, '');
+      return;
+    }
+    final w = int.tryParse(trimmed);
+    if (w == null || w <= 0) return;
+    final computedH = computeHeightFromAspectRatio(
+      width: w,
+      ratioW: ratio.$1,
+      ratioH: ratio.$2,
+    );
+    if (computedH != null) {
+      _setControllerText(_hCtrl, computedH.toString());
+    }
+  }
+
+  void _onHeightChanged(String raw) {
+    if (_syncing) return;
+    _driverAxis = _PresetAxis.height;
+    if (_errorText != null) setState(() => _errorText = null);
+    final ratio = _activeRatio();
+    if (ratio == null) return;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      _setControllerText(_wCtrl, '');
+      return;
+    }
+    final h = int.tryParse(trimmed);
+    if (h == null || h <= 0) return;
+    final computedW = computeWidthFromAspectRatio(
+      height: h,
+      ratioW: ratio.$1,
+      ratioH: ratio.$2,
+    );
+    if (computedW != null) {
+      _setControllerText(_wCtrl, computedW.toString());
+    }
+  }
+
+  void _recalculateFromRatioChange() {
+    final ratio = _activeRatio();
+    if (ratio == null) return;
+    final wText = _wCtrl.text.trim();
+    final hText = _hCtrl.text.trim();
+    final w = int.tryParse(wText);
+    final h = int.tryParse(hText);
+
+    if (_driverAxis == _PresetAxis.width && w != null && w > 0) {
+      final computedH = computeHeightFromAspectRatio(
+        width: w,
+        ratioW: ratio.$1,
+        ratioH: ratio.$2,
+      );
+      if (computedH != null) {
+        _setControllerText(_hCtrl, computedH.toString());
+      }
+    } else if (_driverAxis == _PresetAxis.height && h != null && h > 0) {
+      final computedW = computeWidthFromAspectRatio(
+        height: h,
+        ratioW: ratio.$1,
+        ratioH: ratio.$2,
+      );
+      if (computedW != null) {
+        _setControllerText(_wCtrl, computedW.toString());
+      }
+    } else if (w != null && w > 0 && hText.isEmpty) {
+      _driverAxis = _PresetAxis.width;
+      final computedH = computeHeightFromAspectRatio(
+        width: w,
+        ratioW: ratio.$1,
+        ratioH: ratio.$2,
+      );
+      if (computedH != null) {
+        _setControllerText(_hCtrl, computedH.toString());
+      }
+    } else if (h != null && h > 0 && wText.isEmpty) {
+      _driverAxis = _PresetAxis.height;
+      final computedW = computeWidthFromAspectRatio(
+        height: h,
+        ratioW: ratio.$1,
+        ratioH: ratio.$2,
+      );
+      if (computedW != null) {
+        _setControllerText(_wCtrl, computedW.toString());
+      }
+    }
+  }
+
+  void _onSave() {
+    final lang = widget.lang;
+    final ratio = _activeRatio();
+    if (_ratioId == 'custom' && ratio == null) {
+      setState(() => _errorText = tr('wt.invalidRatio', lang));
+      return;
+    }
+
+    var w = int.tryParse(_wCtrl.text.trim());
+    var h = int.tryParse(_hCtrl.text.trim());
+    if (ratio != null) {
+      if (w != null && w > 0 && _hCtrl.text.trim().isEmpty) {
+        h = computeHeightFromAspectRatio(
+          width: w,
+          ratioW: ratio.$1,
+          ratioH: ratio.$2,
+        );
+      } else if (h != null && h > 0 && _wCtrl.text.trim().isEmpty) {
+        w = computeWidthFromAspectRatio(
+          height: h,
+          ratioW: ratio.$1,
+          ratioH: ratio.$2,
+        );
+      }
+    }
+
+    if (w == null || h == null || w < 200 || w > 16384 || h < 200 || h > 16384) {
+      setState(() => _errorText = tr('wt.invalidSize', lang));
+      return;
+    }
+
+    final preset = WindowSizePreset(
+      id: widget.existing?.id ?? 'p_${DateTime.now().microsecondsSinceEpoch}',
+      label: _labelCtrl.text.trim(),
+      width: w,
+      height: h,
+    );
+    Navigator.pop(context, preset);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = widget.lang;
+    final scheme = Theme.of(context).colorScheme;
+    final ratio = _activeRatio();
+
+    return AlertDialog(
+      title: Text(
+        widget.existing == null
+            ? tr('wt.addPreset', lang)
+            : tr('wt.editPreset', lang),
+      ),
+      content: SizedBox(
+        width: 360,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InputDecorator(
+                decoration: InputDecoration(
+                  labelText: tr('wt.aspectRatio', lang),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    key: const Key('dropdown_preset_ratio'),
+                    value: _ratioId,
+                    isExpanded: true,
+                    isDense: true,
+                    items: [
+                      for (final opt in kPresetAspectRatioOptions)
+                        DropdownMenuItem<String>(
+                          value: opt.id,
+                          child: Text(tr(opt.i18nKey, lang)),
+                        ),
+                    ],
+                    onChanged: (nextId) {
+                      if (nextId == null) return;
+                      setState(() {
+                        _ratioId = nextId;
+                        _errorText = null;
+                        _recalculateFromRatioChange();
+                      });
+                    },
+                  ),
+                ),
+              ),
+              if (_ratioId == 'custom') ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('field_preset_ratio_w'),
+                        controller: _ratioWCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: tr('wt.ratioWidth', lang),
+                          hintText: '16',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onChanged: (_) => setState(() {
+                          _errorText = null;
+                          _recalculateFromRatioChange();
+                        }),
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(':'),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('field_preset_ratio_h'),
+                        controller: _ratioHCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: tr('wt.ratioHeight', lang),
+                          hintText: '9',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onChanged: (_) => setState(() {
+                          _errorText = null;
+                          _recalculateFromRatioChange();
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (_ratioId != 'none') ...[
+                const SizedBox(height: 6),
+                Text(
+                  (_ratioId == 'custom' && ratio == null)
+                      ? tr('wt.ratioHintEnterFirst', lang)
+                      : tr('wt.ratioHintCalc', lang),
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('field_preset_width'),
+                      controller: _wCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: tr('wt.width', lang),
+                        hintText: '1920',
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: _onWidthChanged,
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('×'),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('field_preset_height'),
+                      controller: _hCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: tr('wt.height', lang),
+                        hintText: '1080',
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: _onHeightChanged,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('field_preset_label'),
+                controller: _labelCtrl,
+                decoration: InputDecoration(
+                  labelText: tr('wt.label', lang),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              if (_errorText != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _errorText!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.error,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('tpl.cancel', lang)),
+        ),
+        FilledButton(
+          key: const Key('btn_save_preset_dialog'),
+          onPressed: _onSave,
+          child: Text(tr('tpl.saveOk', lang)),
+        ),
+      ],
     );
   }
 }

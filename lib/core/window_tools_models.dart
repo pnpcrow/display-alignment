@@ -86,6 +86,146 @@ const List<WindowSizePreset> kDefaultWindowPresets = [
   WindowSizePreset(id: 'vertical', label: 'Vertical', width: 1080, height: 1350),
 ];
 
+enum PresetSortMode {
+  custom,
+  sizeAsc,
+  sizeDesc,
+  widthAsc,
+  widthDesc,
+  nameAsc;
+
+  static PresetSortMode fromWire(String? raw) {
+    for (final mode in PresetSortMode.values) {
+      if (mode.name == raw) return mode;
+    }
+    return PresetSortMode.custom;
+  }
+}
+
+class AspectRatioOption {
+  const AspectRatioOption({
+    required this.id,
+    required this.i18nKey,
+    this.ratioW,
+    this.ratioH,
+  });
+
+  final String id;
+  final String i18nKey;
+  final double? ratioW;
+  final double? ratioH;
+}
+
+const List<AspectRatioOption> kPresetAspectRatioOptions = [
+  AspectRatioOption(id: 'none', i18nKey: 'wt.ratio.none'),
+  AspectRatioOption(
+      id: '16:9', i18nKey: 'wt.ratio.16_9', ratioW: 16, ratioH: 9),
+  AspectRatioOption(
+      id: '16:10', i18nKey: 'wt.ratio.16_10', ratioW: 16, ratioH: 10),
+  AspectRatioOption(
+      id: '21:9', i18nKey: 'wt.ratio.21_9', ratioW: 21, ratioH: 9),
+  AspectRatioOption(
+      id: '32:9', i18nKey: 'wt.ratio.32_9', ratioW: 32, ratioH: 9),
+  AspectRatioOption(id: '4:3', i18nKey: 'wt.ratio.4_3', ratioW: 4, ratioH: 3),
+  AspectRatioOption(id: '3:2', i18nKey: 'wt.ratio.3_2', ratioW: 3, ratioH: 2),
+  AspectRatioOption(id: '1:1', i18nKey: 'wt.ratio.1_1', ratioW: 1, ratioH: 1),
+  AspectRatioOption(id: '4:5', i18nKey: 'wt.ratio.4_5', ratioW: 4, ratioH: 5),
+  AspectRatioOption(
+      id: '9:16', i18nKey: 'wt.ratio.9_16', ratioW: 9, ratioH: 16),
+  AspectRatioOption(id: 'custom', i18nKey: 'wt.ratio.custom'),
+];
+
+int? computeHeightFromAspectRatio({
+  required int width,
+  required double ratioW,
+  required double ratioH,
+}) {
+  if (width <= 0 ||
+      ratioW <= 0 ||
+      ratioH <= 0 ||
+      !ratioW.isFinite ||
+      !ratioH.isFinite) {
+    return null;
+  }
+  return (width * ratioH / ratioW).round();
+}
+
+int? computeWidthFromAspectRatio({
+  required int height,
+  required double ratioW,
+  required double ratioH,
+}) {
+  if (height <= 0 ||
+      ratioW <= 0 ||
+      ratioH <= 0 ||
+      !ratioW.isFinite ||
+      !ratioH.isFinite) {
+    return null;
+  }
+  return (height * ratioW / ratioH).round();
+}
+
+List<WindowSizePreset> sortWindowPresets(
+  List<WindowSizePreset> presets,
+  PresetSortMode mode,
+) {
+  if (mode == PresetSortMode.custom) return [...presets];
+  final indexed = <(int, WindowSizePreset)>[
+    for (var i = 0; i < presets.length; i++) (i, presets[i]),
+  ];
+  int areaOf(WindowSizePreset p) => p.width * p.height;
+  String nameKey(WindowSizePreset p) =>
+      (p.label.trim().isEmpty ? '${p.width}x${p.height}' : p.label.trim())
+          .toLowerCase();
+
+  indexed.sort((a, b) {
+    final pa = a.$2;
+    final pb = b.$2;
+    final cmp = switch (mode) {
+      PresetSortMode.custom => 0,
+      PresetSortMode.sizeAsc => areaOf(pa) != areaOf(pb)
+          ? areaOf(pa).compareTo(areaOf(pb))
+          : (pa.width != pb.width
+              ? pa.width.compareTo(pb.width)
+              : pa.height.compareTo(pb.height)),
+      PresetSortMode.sizeDesc => areaOf(pb) != areaOf(pa)
+          ? areaOf(pb).compareTo(areaOf(pa))
+          : (pb.width != pa.width
+              ? pb.width.compareTo(pa.width)
+              : pb.height.compareTo(pa.height)),
+      PresetSortMode.widthAsc => pa.width != pb.width
+          ? pa.width.compareTo(pb.width)
+          : pa.height.compareTo(pb.height),
+      PresetSortMode.widthDesc => pb.width != pa.width
+          ? pb.width.compareTo(pa.width)
+          : pb.height.compareTo(pa.height),
+      PresetSortMode.nameAsc => nameKey(pa) != nameKey(pb)
+          ? nameKey(pa).compareTo(nameKey(pb))
+          : areaOf(pa).compareTo(areaOf(pb)),
+    };
+    return cmp != 0 ? cmp : a.$1.compareTo(b.$1);
+  });
+  return [for (final entry in indexed) entry.$2];
+}
+
+List<WindowSizePreset> moveWindowPreset(
+  List<WindowSizePreset> presets,
+  int fromIndex,
+  int toIndex,
+) {
+  if (fromIndex < 0 ||
+      fromIndex >= presets.length ||
+      toIndex < 0 ||
+      toIndex >= presets.length ||
+      fromIndex == toIndex) {
+    return [...presets];
+  }
+  final next = [...presets];
+  final item = next.removeAt(fromIndex);
+  next.insert(toIndex, item);
+  return next;
+}
+
 class WindowToolsSettings {
   const WindowToolsSettings({
     this.sizeOverlayEnabled = true,
@@ -95,6 +235,7 @@ class WindowToolsSettings {
     this.snapThresholdPx = 16,
     this.windowGapPx = 0,
     this.altBypass = true,
+    this.presetSortMode = PresetSortMode.custom,
     this.presets = kDefaultWindowPresets,
     this.excludedExecutables = const [],
   });
@@ -106,8 +247,12 @@ class WindowToolsSettings {
   final int snapThresholdPx;
   final int windowGapPx;
   final bool altBypass;
+  final PresetSortMode presetSortMode;
   final List<WindowSizePreset> presets;
   final List<String> excludedExecutables;
+
+  List<WindowSizePreset> get effectivePresets =>
+      sortWindowPresets(presets, presetSortMode);
 
   WindowToolsSettings copyWith({
     bool? sizeOverlayEnabled,
@@ -117,6 +262,7 @@ class WindowToolsSettings {
     int? snapThresholdPx,
     int? windowGapPx,
     bool? altBypass,
+    PresetSortMode? presetSortMode,
     List<WindowSizePreset>? presets,
     List<String>? excludedExecutables,
   }) =>
@@ -129,6 +275,7 @@ class WindowToolsSettings {
             (snapThresholdPx ?? this.snapThresholdPx).clamp(6, 40),
         windowGapPx: (windowGapPx ?? this.windowGapPx).clamp(0, 24),
         altBypass: altBypass ?? this.altBypass,
+        presetSortMode: presetSortMode ?? this.presetSortMode,
         presets: presets ?? this.presets,
         excludedExecutables: excludedExecutables ?? this.excludedExecutables,
       );
@@ -141,18 +288,29 @@ class WindowToolsSettings {
         'snapThresholdPx': snapThresholdPx,
         'windowGapPx': windowGapPx,
         'altBypass': altBypass,
+        'presetSortMode': presetSortMode.name,
         'presets': presets.map((p) => p.toJson()).toList(),
         'excludedExecutables': excludedExecutables,
       };
 
   factory WindowToolsSettings.fromJson(Map<String, dynamic> j) {
     final rawPresets = j['presets'];
-    final parsedPresets = rawPresets is List
-        ? [
-            for (final item in rawPresets)
-              if (item is Map<String, dynamic>) WindowSizePreset.fromJson(item),
-          ]
-        : kDefaultWindowPresets;
+    final seenIds = <String>{};
+    final parsedPresets = <WindowSizePreset>[];
+    if (rawPresets is List) {
+      for (final item in rawPresets) {
+        if (item is Map<String, dynamic>) {
+          final p = WindowSizePreset.fromJson(item);
+          var uniqueId = p.id;
+          var suffix = 2;
+          while (!seenIds.add(uniqueId)) {
+            uniqueId = '${p.id}_$suffix';
+            suffix++;
+          }
+          parsedPresets.add(uniqueId == p.id ? p : p.copyWith(id: uniqueId));
+        }
+      }
+    }
 
     final rawExcl = j['excludedExecutables'];
     final parsedExcl = rawExcl is List
@@ -170,6 +328,7 @@ class WindowToolsSettings {
       snapThresholdPx: ((j['snapThresholdPx'] as num?)?.round() ?? 16).clamp(6, 40),
       windowGapPx: ((j['windowGapPx'] as num?)?.round() ?? 0).clamp(0, 24),
       altBypass: j['altBypass'] as bool? ?? true,
+      presetSortMode: PresetSortMode.fromWire(j['presetSortMode'] as String?),
       presets: parsedPresets.isEmpty ? kDefaultWindowPresets : parsedPresets,
       excludedExecutables: parsedExcl,
     );
